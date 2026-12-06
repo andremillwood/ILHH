@@ -1,232 +1,256 @@
-import { useEffect, useState } from "react";
-import { Camera, Download, Instagram, ExternalLink, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, Camera, ExternalLink, Search, X } from "lucide-react";
+import { Link, useParams, useSearchParams } from "react-router";
 import Navigation from "@/react-app/components/Navigation";
 import Footer from "@/react-app/components/Footer";
+import {
+  type Album, type GalleryRecord, galleryDateLabel, galleryMonths, matchesAlbum, prepareAlbums,
+} from "@/react-app/lib/galleryArchive";
 
-interface Gallery {
-  id: number;
-  title: string | null;
-  partner_name: string;
-  partner_logo_url: string | null;
-  partner_instagram: string | null;
-  gallery_url: string | null;
-  description: string | null;
-  featured_image_url: string | null;
-  is_featured: number;
-  source_label?: string | null;
-  allow_download?: boolean | null;
-  events?: { title?: string; event_date?: string; venue_name?: string } | null;
-  event_gallery_images?: Array<{
-    id: number;
-    image_url: string;
-    thumbnail_url: string | null;
-    caption: string | null;
-    photographer_name: string | null;
-    downloadable: boolean | null;
-  }>;
+const pageSize = 12;
+const inputStyle = "min-h-12 w-full rounded-sm border border-white/30 bg-black px-3 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-neon-red";
+
+function AlbumCover({ album, eager = false }: { album: Album; eager?: boolean }) {
+  const [failedSource, setFailedSource] = useState("");
+  if (album.cover && failedSource !== album.cover) {
+    return (
+      <figure>
+        <img src={album.cover} alt={album.coverCaption || `Cover of ${album.title}`} loading={eager ? "eager" : "lazy"}
+          onError={() => setFailedSource(album.cover)} className="aspect-[16/9] w-full object-cover" />
+        {album.coverCredit && <figcaption className="bg-black px-4 py-2 text-xs text-gray-300">Cover photo: {album.coverCredit}</figcaption>}
+      </figure>
+    );
+  }
+  const partnerLabel = album.href ? "Photos hosted by the partner" : "No cover available";
+  return (
+    <div className="relative flex min-h-32 flex-col justify-between gap-5 overflow-hidden bg-[#171311] p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <Camera aria-hidden="true" className="h-5 w-5 text-neon-red" />
+        <span className="text-xs font-semibold uppercase tracking-[0.12em] text-gray-300">{partnerLabel}</span>
+      </div>
+      <p className="font-display text-3xl uppercase leading-none text-white" aria-hidden="true">
+        {album.date ? galleryDateLabel(album.date) : "Photo album"}
+      </p>
+    </div>
+  );
+}
+
+function PartnerLink({ album }: { album: Album }) {
+  if (!album.href) return null;
+  return (
+    <a href={album.href} target="_blank" rel="noopener noreferrer"
+      className="press-button-secondary inline-flex min-h-11 items-center gap-2">
+      Open full album <ExternalLink aria-hidden="true" className="h-4 w-4" />
+      <span className="sr-only"> (opens in a new tab)</span>
+    </a>
+  );
+}
+
+function AlbumDetail({ album, backTo }: { album: Album; backTo: string }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [selected, setSelected] = useState<Album["images"][number] | null>(null);
+  const [failedImages, setFailedImages] = useState<string[]>([]);
+  useEffect(() => {
+    if (selected && dialog.current && !dialog.current.open) dialog.current.showModal();
+  }, [selected]);
+  const previews = album.images.filter(image => !failedImages.includes(image.thumbnail));
+  return (
+    <article>
+      <Link to={backTo} className="mb-8 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-white hover:text-neon-red">
+        <ArrowLeft aria-hidden="true" className="h-4 w-4" /> Back to gallery archive
+      </Link>
+      <div className="grid gap-6 border-b border-white/20 pb-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="self-center">
+          <p className="mb-3 text-sm font-semibold text-neon-red">
+            {galleryDateLabel(album.date)}{album.events?.venue_name ? ` · ${album.events.venue_name}` : ""}
+          </p>
+          <h1 className="break-words font-display text-5xl uppercase leading-none text-white md:text-7xl">{album.title}</h1>
+          <p className="mt-4 text-sm text-gray-200">Photos by {album.partner_name}</p>
+          {album.description && <p className="mt-2 text-sm text-gray-400">{album.description}</p>}
+          {album.href && <div className="mt-5"><PartnerLink album={album} /></div>}
+        </div>
+        <div className="overflow-hidden border border-white/20"><AlbumCover album={album} eager /></div>
+      </div>
+      <section className="mt-8" aria-labelledby="gallery-preview-heading">
+        <h2 id="gallery-preview-heading" className="font-display text-3xl uppercase text-white">
+          {previews.length ? "Album previews" : "Where to see the photos"}
+        </h2>
+        {previews.length ? (
+          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {previews.map((image, index) => (
+              <button type="button" key={image.id} aria-label={image.caption || `View photo ${index + 1}`}
+                onClick={() => setSelected(image)} className="overflow-hidden border border-white/20 bg-black text-left hover:border-neon-red">
+                <img src={image.thumbnail} alt={image.caption || ""} loading="lazy" className="aspect-square w-full object-cover"
+                  onError={() => setFailedImages(current => [...current, image.thumbnail])} />
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-2 max-w-xl text-gray-300">
+            {album.href ? "No photos are shown on this page. Open the full album to see them on the photographer’s site."
+              : "No preview or external album link is currently available for this entry."}
+          </p>
+        )}
+      </section>
+      <dialog ref={dialog} onClose={() => setSelected(null)} aria-label="Photo preview"
+        className="m-auto w-[min(92vw,64rem)] max-w-none border border-white/30 bg-black p-4 text-white backdrop:bg-black/90">
+        {selected && (
+          <div>
+            <form method="dialog" className="mb-2 flex justify-end">
+              <button type="submit" className="flex min-h-11 items-center gap-2 px-3 text-sm font-semibold hover:text-neon-red">
+                <X aria-hidden="true" className="h-5 w-5" /> Close photo
+              </button>
+            </form>
+            <img src={selected.src} alt={selected.caption || `Photo from ${album.title}`}
+              className="max-h-[75vh] w-full object-contain" />
+            {(selected.caption || selected.photographer_name) && (
+              <p className="mt-3 text-center text-sm text-gray-300">
+                {[selected.caption, selected.photographer_name].filter(Boolean).join(" · ")}
+              </p>
+            )}
+          </div>
+        )}
+      </dialog>
+    </article>
+  );
 }
 
 export default function Gallery() {
-  const [galleries, setGalleries] = useState<Gallery[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
-  const [visibleLimit, setVisibleLimit] = useState(12);
-  const [errorMessage, setErrorMessage] = useState("");
-  const [selectedImage, setSelectedImage] = useState<{ url: string; partner: string; downloadable: boolean } | null>(null);
+  const { albumSlug } = useParams<{ albumSlug: string }>();
+  const [params, setParams] = useSearchParams();
+  const [galleries, setGalleries] = useState<GalleryRecord[] | null>(null);
+  const [error, setError] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [visibleLimit, setVisibleLimit] = useState(pageSize);
+  const query = params.get("q") || "";
+  const year = params.get("year") || "";
+  const month = params.get("month") || "";
+  const oldest = params.get("sort") === "oldest";
+  const filtered = Boolean(query || year || month);
+  const backTo = `/gallery${params.size ? `?${params.toString()}` : ""}`;
+  const detailLink = (album: Album) => `/gallery/${album.slug}${params.size ? `?${params.toString()}` : ""}`;
 
   useEffect(() => {
-    fetch("/api/galleries")
-      .then(async (res) => {
-        const data = await res.json();
-        if (!res.ok) throw new Error(data?.error || "Failed to load galleries");
-        return data;
+    const controller = new AbortController();
+    fetch("/api/galleries", { signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error("Unable to load archive");
+        const data = await response.json();
+        if (!Array.isArray(data)) throw new Error("Unexpected archive response");
+        if (!controller.signal.aborted) setGalleries(data);
       })
-      .then((data) => {
-        setGalleries(Array.isArray(data) ? data : []);
-        setErrorMessage("");
-        setLoading(false);
-      })
-      .catch((err) => {
-        console.error(err);
-        setGalleries([]);
-        setErrorMessage("Gallery images are being refreshed. Please check back shortly.");
-        setLoading(false);
-      });
-  }, []);
+      .catch(() => { if (!controller.signal.aborted) setError(true); });
+    return () => controller.abort();
+  }, [retry]);
 
-  const visibleGalleries = galleries.filter(gallery =>
-    [gallery.title, gallery.partner_name, gallery.description, gallery.events?.title]
-      .some(value => value?.toLowerCase().includes(search.trim().toLowerCase()))
-  );
+  const albums = useMemo(() => prepareAlbums(galleries || []), [galleries]);
+  const selected = albums.find(album => album.slug === albumSlug);
+  const latest = albums.find(album => album.date);
+  const years = [...new Set(albums.map(album => album.date.slice(0, 4)).filter(Boolean))];
+  const results = albums
+    .filter(album => (!year || album.date.slice(0, 4) === year) && (!month || album.date.slice(5, 7) === month) && matchesAlbum(album, query))
+    .sort((a, b) => !a.date || !b.date ? Number(!a.date) - Number(!b.date) : oldest ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date));
+
+  function setFilter(key: string, value: string) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value); else next.delete(key);
+    setVisibleLimit(pageSize);
+    setParams(next, { replace: true });
+  }
 
   return (
     <div className="min-h-screen bg-black graffiti-texture">
       <Navigation />
-
-      <div className="pt-32 pb-20 px-4">
-        <div className="max-w-7xl mx-auto">
-          <div className="mb-16 border-b-8 border-neon-red pb-8">
-            <span className="press-label mb-5">Kingston contact sheets</span>
-            <h1 className="font-display text-7xl uppercase leading-[0.88] text-white md:text-9xl">
-              SEEN IN THE DANCE
-            </h1>
-            <p className="mt-6 max-w-3xl font-body text-lg leading-8 text-gray-300">
-              Documentary frames from the room: selectors, dancers, crews and the people carrying Kingston nightlife.
-            </p>
-            <a href="https://skkanme.picflow.com/" target="_blank" rel="noopener noreferrer" className="press-button-secondary mt-5 inline-flex">
-              <ExternalLink className="mr-2 h-4 w-4" /> Visit Skkan Media Entertainment
-            </a>
-          </div>
-
-          {!loading && !errorMessage && galleries.length > 0 && (
-            <label className="mb-6 block max-w-md text-sm text-white">
-              Find a gallery by title, date or partner
-              <input type="search" value={search} onChange={e => { setSearch(e.target.value); setVisibleLimit(12); }}
-                placeholder="Try Nov 12 or Skkan"
-                className="mt-2 block w-full border border-white/30 bg-black px-3 py-2 text-white" />
-            </label>
-          )}
-          {loading ? (
-            <div className="text-center text-white font-heading text-xl">
-              Loading galleries...
-            </div>
-          ) : errorMessage ? (
-            <div className="text-center">
-              <div className="neon-border bg-black/80 backdrop-blur-md p-12 inline-block">
-                <p className="text-gray-400 font-heading text-lg">
-                  {errorMessage}
+      <main className="mx-auto max-w-7xl px-4 pb-20 pt-28 sm:px-8 sm:pt-32">
+        {albumSlug && selected ? <AlbumDetail key={selected.slug} album={selected} backTo={backTo} /> : (
+          <>
+            {!albumSlug && (
+              <header className="mb-8 border-b-4 border-neon-red pb-6">
+                <span className="press-label mb-4">Kingston nightlife archive</span>
+                <h1 className="font-display text-5xl uppercase leading-[0.96] text-white sm:text-7xl xl:text-9xl">Seen in the dance</h1>
+                <p className="mt-3 max-w-2xl text-base leading-relaxed text-gray-300">
+                  Find the night you were there. Browse I Luv Hip Hop albums by date and open the full sets on the photographer’s site.
                 </p>
-              </div>
-            </div>
-          ) : visibleGalleries.length === 0 ? (
-            <div className="text-center">
-              <div className="neon-border bg-black/80 backdrop-blur-md p-12 inline-block">
-                <p className="text-gray-400 font-heading text-lg mb-4">
-                  {search ? "No albums match that search" : "Photo galleries coming soon"}
-                </p>
-                <p className="text-gray-500 text-sm font-heading">
-                  {search ? "Try a different title, date or partner." : "Check back after the next event for fresh shots"}
-                </p>
-              </div>
-            </div>
-          ) : (
-            <>
-            <div className="grid gap-10 md:grid-cols-2">
-              {visibleGalleries.slice(0, visibleLimit).map((gallery) => (
-                <div
-                  key={gallery.id}
-                  className="group overflow-hidden border-t border-white/30 bg-black pt-4 transition"
-                >
-                  {gallery.featured_image_url ? (
-                    <button type="button" className="relative block w-full aspect-[4/3] cursor-pointer overflow-hidden bg-black"
-                      aria-label={`View cover image for ${gallery.title || gallery.partner_name}`}
-                      onClick={() => gallery.featured_image_url && setSelectedImage({
-                        url: gallery.featured_image_url, partner: gallery.partner_name, downloadable: gallery.allow_download !== false
-                      })}>
-                      <img src={gallery.featured_image_url} alt="" loading="lazy"
-                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
-                    </button>
-                  ) : <Camera aria-hidden="true" className="h-8 w-8 text-neon-red" />}
-
-                  <div className="px-1 py-5">
-                    <div className="flex items-center justify-between mb-3">
-                                <h3 className="font-display text-3xl uppercase text-white">
-                        {gallery.title || gallery.partner_name}
-                      </h3>
-                      {gallery.partner_instagram && (
-                        <a
-                          href={`https://instagram.com/${gallery.partner_instagram}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-neon-red hover:text-white transition"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <Instagram className="w-5 h-5" />
-                        </a>
-                      )}
-                    </div>
-
-                    <p className="mb-2 text-sm text-gray-300">Photos by {gallery.partner_name}</p>
-                    {gallery.description && (
-                      <p className="text-gray-400 text-sm font-heading mb-4">
-                        {gallery.description}
-                      </p>
-                    )}
-                    {gallery.events?.title && (
-                      <p className="text-neon-red text-xs font-heading uppercase mb-4">
-                        {gallery.events.title} {gallery.events.event_date ? `/ ${new Date(gallery.events.event_date).toLocaleDateString()}` : ""}
-                      </p>
-                    )}
-
-                    {gallery.event_gallery_images && gallery.event_gallery_images.length > 0 && (
-                      <div className="grid grid-cols-3 gap-2 mb-4">
-                        {gallery.event_gallery_images.slice(0, 6).map((image) => (
-                          <button
-                            key={image.id}
-                            type="button"
-                            onClick={() => setSelectedImage({ url: image.image_url, partner: image.caption || gallery.title || gallery.partner_name, downloadable: gallery.allow_download !== false && image.downloadable !== false })}
-                            className="aspect-square bg-black overflow-hidden border border-white/10 hover:border-neon-red"
-                          >
-                            <img src={image.thumbnail_url || image.image_url} alt={image.caption || gallery.partner_name} className="w-full h-full object-cover" />
-                          </button>
-                        ))}
-                      </div>
-                    )}
-
-                    {gallery.gallery_url && (
-                      <a
-                        href={gallery.gallery_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="press-button-secondary w-full"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <ExternalLink className="w-4 h-4 mr-2" />
-                        View Full Gallery <span className="sr-only">: {gallery.title || gallery.partner_name}</span>
-                      </a>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-            {visibleGalleries.length > visibleLimit && (
-              <button type="button" className="press-button-secondary mt-8" onClick={() => setVisibleLimit(limit => limit + 12)}>
-                Show more galleries
-              </button>
+              </header>
             )}
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Lightbox Modal */}
-      {selectedImage && (
-        <div 
-          className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-4"
-          onClick={() => setSelectedImage(null)}
-        >
-          <button
-            className="absolute top-8 right-8 text-white hover:text-neon-red transition"
-            onClick={() => setSelectedImage(null)}
-          >
-            <X className="w-10 h-10" />
-          </button>
-          <div className="max-w-6xl w-full">
-            <img
-              src={selectedImage.url}
-              alt={selectedImage.partner}
-              className="w-full h-auto max-h-[80vh] object-contain"
-            />
-            <p className="text-white font-heading text-center mt-4 text-xl">
-              {selectedImage.partner}
-            </p>
-            {selectedImage.downloadable && <a href={selectedImage.url} download className="mx-auto mt-4 flex w-fit items-center gap-2 px-5 py-3 neon-border bg-neon-red text-black hover:bg-black hover:text-neon-red transition font-heading uppercase">
-              <Download className="w-4 h-4" /> Download Image
-            </a>}
-          </div>
-        </div>
-      )}
-
+            {error ? (
+              <div className="border border-white/20 bg-black p-6 text-white" role="alert">
+                <p>The gallery archive didn’t load.</p>
+                <button className="press-button-secondary mt-3" type="button"
+                  onClick={() => { setError(false); setRetry(n => n + 1); }}>Try again</button>
+              </div>
+            ) : galleries === null ? <p role="status" className="text-gray-300">Loading albums…</p>
+              : albumSlug ? (
+                <section className="border border-white/20 bg-black p-6 text-white">
+                  <h1 className="font-display text-4xl uppercase">Album not found</h1>
+                  <p className="my-3 text-gray-300">This album isn’t in the current archive.</p>
+                  <Link to={backTo} className="press-button-secondary inline-flex">Browse all albums</Link>
+                </section>
+              ) : albums.length === 0 ? <p className="text-gray-300">There are no albums in the archive yet.</p> : (
+                <>
+                  {latest && !filtered && !oldest && (
+                    <Link to={detailLink(latest)} className="mb-6 flex min-h-14 items-center justify-between gap-4 border border-neon-red bg-black p-4 text-white transition hover:bg-white/10">
+                      <span><span className="mr-3 text-xs font-bold uppercase tracking-[0.12em] text-neon-red">Latest album</span>
+                        <span className="block font-semibold sm:inline">{galleryDateLabel(latest.date)}</span></span>
+                      <ArrowRight aria-hidden="true" className="h-5 w-5 shrink-0" />
+                    </Link>
+                  )}
+                  <section aria-label="Gallery filters" className="grid grid-cols-2 gap-3 border border-white/20 bg-black p-4 md:grid-cols-[2fr_1fr_1fr_1fr]">
+                    <label className="col-span-2 text-sm font-semibold text-white md:col-span-1">
+                      Search albums
+                      <div className="relative mt-1">
+                        <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-4 h-4 w-4 text-gray-400" />
+                        <input className={`${inputStyle} pl-9`} type="search" value={query}
+                          placeholder="Try Nov 12 or Skkan" onChange={e => setFilter("q", e.target.value)} />
+                      </div>
+                    </label>
+                    <label className="text-sm font-semibold text-white">Year
+                      <select className={`${inputStyle} mt-1`} value={year} onChange={e => setFilter("year", e.target.value)}>
+                        <option value="">All years</option>{years.map(item => <option key={item}>{item}</option>)}
+                      </select>
+                    </label>
+                    <label className="text-sm font-semibold text-white">Month
+                      <select className={`${inputStyle} mt-1`} value={month} onChange={e => setFilter("month", e.target.value)}>
+                        <option value="">All months</option>
+                        {galleryMonths.map((name, index) => <option key={name} value={String(index + 1).padStart(2, "0")}>{name}</option>)}
+                      </select>
+                    </label>
+                    <label className="col-span-2 text-sm font-semibold text-white md:col-span-1">Order
+                      <select className={`${inputStyle} mt-1`} value={oldest ? "oldest" : ""} onChange={e => setFilter("sort", e.target.value)}>
+                        <option value="">Newest first</option><option value="oldest">Oldest first</option>
+                      </select>
+                    </label>
+                  </section>
+                  <div className="mt-4 flex min-h-11 items-center justify-between gap-4">
+                    <p role="status" className="text-sm text-gray-300">{results.length} {results.length === 1 ? "album" : "albums"}</p>
+                    {(filtered || oldest) && <button type="button" onClick={() => { setParams({}, { replace: true }); setVisibleLimit(pageSize); }}
+                      className="min-h-11 text-sm font-semibold text-white underline hover:text-neon-red">Reset filters</button>}
+                  </div>
+                  {!results.length ? <p className="mt-2 bg-black py-5 text-gray-300">No albums match. Try another month or search.</p> : (
+                    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                      {results.slice(0, visibleLimit).map(album => (
+                        <li key={album.slug} className="border border-white/20 bg-black transition hover:border-neon-red">
+                          <Link to={detailLink(album)} className="block h-full">
+                            <AlbumCover album={album} />
+                            <div className="p-4">
+                              <p className="text-xs font-semibold text-neon-red">{galleryDateLabel(album.date)}</p>
+                              <h2 className="mt-1 break-words font-display text-2xl uppercase leading-tight text-white">{album.title}</h2>
+                              <p className="mt-2 flex items-center justify-between gap-2 text-sm text-gray-300">
+                                {album.partner_name}<ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0 text-white" />
+                              </p>
+                            </div>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {results.length > visibleLimit && <button type="button" className="press-button-secondary mt-7"
+                    onClick={() => setVisibleLimit(current => current + pageSize)}>Show more albums</button>}
+                </>
+              )}
+          </>
+        )}
+      </main>
       <Footer />
     </div>
   );

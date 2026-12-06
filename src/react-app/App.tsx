@@ -17,6 +17,8 @@ import MixtapeDetailPage from "@/react-app/pages/MixtapeDetail";
 import MixtapeUploadPage from "@/react-app/pages/MixtapeUpload";
 import GalleryPage from "@/react-app/pages/Gallery";
 import HappyHourPage from "@/react-app/pages/HappyHour";
+import ThisThursdayPage from "@/react-app/pages/ThisThursday";
+import HolidayLandingPage from "@/react-app/pages/HolidayLanding";
 import WeeklyLineupPage from "@/react-app/pages/WeeklyLineup";
 import MerchPage from "@/react-app/pages/Merch";
 import MerchCategoryPage from "@/react-app/pages/MerchCategory";
@@ -63,6 +65,10 @@ export default function App() {
             <Route path="/mixtapes/:mixSlug" element={<MixtapeDetailPage />} />
             <Route path="/music/:mixSlug" element={<MixtapeDetailPage />} />
             <Route path="/gallery" element={<GalleryPage />} />
+            <Route path="/gallery/:albumSlug" element={<GalleryPage />} />
+            <Route path="/this-thursday" element={<ThisThursdayPage />} />
+            <Route path="/christmas-eve" element={<HolidayLandingPage />} />
+            <Route path="/new-years-eve" element={<HolidayLandingPage />} />
             <Route path="/happy-hour" element={<HappyHourPage />} />
             <Route path="/peoples-choice-dj" element={<PeoplesChoiceDjPage />} />
             <Route path="/dj-vote" element={<PeoplesChoiceDjPage />} />

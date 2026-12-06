@@ -54,8 +54,8 @@ export default function Navigation() {
               <span className="ml-3 hidden xl:block border-l border-white/30 pl-3 font-heading text-white uppercase tracking-[0.16em] text-xs leading-tight">
                 <span className="text-neon-red">This Is Hip Hop Caribbean</span><br />
                 Kingston, Jamaica<br />
-                <Link to="/weekly-lineup" className="hover:text-neon-red transition">
-                  Every Thursday
+                <Link to="/this-thursday" className="hover:text-neon-red transition">
+                  This Thursday
                 </Link>
               </span>
             </div>
@@ -286,6 +286,7 @@ export default function Navigation() {
 
 const mobileMenuLinks = [
   { to: "/home", label: "Home", icon: LayoutDashboard },
+  { to: "/this-thursday", label: "This Thursday", icon: CalendarDays },
   { to: "/events", label: "Events", icon: CalendarDays },
   { to: "/happy-hour", label: "Happy Hour", icon: Tag },
   { to: "/music", label: "Music", icon: Music },
@@ -310,6 +311,7 @@ function MegaMenu() {
       title: "Events",
       icon: CalendarDays,
       links: [
+        { to: "/this-thursday", label: "This Thursday", text: "The current ILHH edition, RSVP and table information." },
         { to: "/events", label: "Event Calendar", text: "I Luv Hip Hop Weekly and promoted hip hop events." },
         { to: "/peoples-choice-dj", label: "DJ Vote @ Dulce", text: "Nominate & vote for People's Choice DJ featured every Last Thursday." },
         { to: "/happy-hour", label: "Happy Hour", text: "Member coupons and early-night perks." },

@@ -12,13 +12,7 @@ import { merchCategories } from "@/react-app/lib/merchProducts";
 import { isDecember10, isHolidayEvent, isNewYearsEve } from "@/shared/holiday-events";
 import { isDesignatedRsvpEvent, isWeeklyPlaceholder, jamaicaDateKey } from "@/react-app/lib/platform";
 import { normalizeImageUrl } from "@/react-app/lib/imageUrls";
-
-interface Gallery {
-  id: number;
-  partner_name: string;
-  title: string | null;
-  gallery_url: string | null;
-}
+import { prepareAlbums, type Album, type GalleryRecord } from "@/react-app/lib/galleryArchive";
 
 const memberStudioActions = [
   { to: "/home", label: "Home", text: "Feed, saved items, creator stats, submissions, and claims.", icon: LayoutDashboard },
@@ -59,7 +53,7 @@ export default function Home() {
   const { products: merchProducts } = useMerchCatalog();
   const [events, setEvents] = useState<EventWithDJs[]>([]);
   const [mixtapes, setMixtapes] = useState<Mixtape[]>([]);
-  const [galleries, setGalleries] = useState<Gallery[]>([]);
+  const [galleries, setGalleries] = useState<Album[]>([]);
   const [articles, setArticles] = useState<Article[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeHero, setActiveHero] = useState(0);
@@ -68,13 +62,13 @@ export default function Home() {
     Promise.all([
       safeJson<EventWithDJs[]>(fetch("/api/events"), []),
       safeJson<Mixtape[]>(fetch("/api/mixtapes"), []),
-      safeJson<Gallery[]>(fetch("/api/galleries"), []),
+      safeJson<GalleryRecord[]>(fetch("/api/galleries"), []),
       safeJson<Article[]>(fetch("/api/articles"), []),
     ])
       .then(([eventsData, mixtapesData, galleriesData, articlesData]) => {
         setEvents(eventsData);
         setMixtapes(mixtapesData.slice(0, 3));
-        setGalleries(galleriesData.filter(gallery => {
+        setGalleries(prepareAlbums(galleriesData).filter(gallery => {
           try { const url = new URL(gallery.gallery_url || ""); return url.protocol === "https:" && url.hostname === "skkanme.picflow.com"; }
           catch { return false; }
         }).slice(0, 3));
@@ -108,7 +102,7 @@ export default function Home() {
     ...(nextEvent && isDecember10(nextEvent) ? [{
       key: "next-thursday", eyebrow: "Next Thursday · December 10",
       title: nextEvent.title, body: nextEvent.description || "See event details.",
-      to: `/events/${nextEvent.id}`, cta: "Event details",
+      to: "/this-thursday", cta: "This Thursday",
       image: nextEvent.flyer_url || "/brand/ilhh-logo.png",
       meta: [formatEventDate(nextEvent), nextEvent.venue_name].filter(Boolean).join(" / "),
       icon: Sparkles,
@@ -118,7 +112,7 @@ export default function Home() {
       eyebrow: isNewYearsEve(event) ? "New Year’s Eve · December 31" : "Christmas Eve · December 24",
       title: event.sub_theme && isNewYearsEve(event) ? event.sub_theme : event.title,
       body: event.description || "See event details for the latest updates.",
-      to: `/events/${event.id}`, cta: "Event details",
+      to: isNewYearsEve(event) ? "/new-years-eve" : "/christmas-eve", cta: "Event details",
       image: event.flyer_url || "/brand/ilhh-logo.png",
       meta: [formatEventDate(event), event.venue_address || event.venue_name || "Venue to be announced"].join(" / "),
       icon: Sparkles,
@@ -195,7 +189,7 @@ export default function Home() {
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pr-2">
                 <div><p className="text-sm font-bold text-amber-200">Dec 24 · Christmas Eve</p>
                   <p className="text-xs text-gray-200">Free entry · Limited room capacity</p></div>
-                <Link className="rounded border border-amber-200/50 px-2.5 py-2 text-xs font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200" to="/events/50#tables">Table details</Link>
+                <Link className="rounded border border-amber-200/50 px-2.5 py-2 text-xs font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200" to="/christmas-eve#admission">Table details</Link>
               </div>
             )}
             {holidayEvents.some(isNewYearsEve) && (
@@ -203,8 +197,8 @@ export default function Home() {
                 <div><p className="text-sm font-bold text-amber-200">Dec 31 · New Year’s Eve</p>
                   <p className="text-xs text-gray-200">Limited free list · J$1,500 presold</p></div>
                 <div className="flex flex-wrap gap-1.5">
-                  <Link className="rounded border border-amber-200/50 px-2.5 py-2 text-xs font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200" to="/events/51#guest-list">Check free RSVP</Link>
-                  <Link className="rounded bg-amber-200 px-2.5 py-2 text-xs font-bold text-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200" to="/events/51#presold">Check presold</Link>
+                  <Link className="rounded border border-amber-200/50 px-2.5 py-2 text-xs font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200" to="/new-years-eve#guest-list">Check free RSVP</Link>
+                  <Link className="rounded bg-amber-200 px-2.5 py-2 text-xs font-bold text-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200" to="/new-years-eve#presold">Check presold</Link>
                 </div>
               </div>
             )}
@@ -522,7 +516,7 @@ export default function Home() {
             <h2 className="mb-5 font-display text-5xl uppercase text-white">Holiday editions</h2>
             <div className="grid gap-4 md:grid-cols-2">
               {holidayEvents.map((event) => (
-                <Link key={event.id} to={`/events/${event.id}`} className="block border border-white/20 p-5 text-white hover:border-neon-red">
+                <Link key={event.id} to={isNewYearsEve(event) ? "/new-years-eve" : "/christmas-eve"} className="block border border-white/20 p-5 text-white hover:border-neon-red">
                   <p className="mb-2 text-neon-red">{formatEventDate(event)}</p>
                   <h3 className="font-heading text-xl">{isNewYearsEve(event) ? "Great Gatsby Masquerade · New Year’s Eve" : "I Luv Hip Hop Christmas Eve"}</h3>
                   <p className="mt-2">{isNewYearsEve(event) ? "J$1,500 presold · J$2,000 at the gate" : "Free admission · 22 Barbican Road"}</p>
@@ -857,12 +851,14 @@ export default function Home() {
 
             <div className="grid gap-4 md:grid-cols-3">
               {galleries.map((gallery) => (
-                <a key={gallery.id} href={gallery.gallery_url!} target="_blank" rel="noopener noreferrer"
-                  className="block border border-neon-red/30 bg-gradient-to-br from-neon-red/10 to-black p-5 text-white hover:border-neon-red">
-                  <Camera aria-hidden="true" className="mb-3 h-6 w-6 text-neon-red" />
+                <Link key={gallery.id} to={`/gallery/${gallery.slug}`}
+                  className="block overflow-hidden border border-neon-red/30 bg-gradient-to-br from-neon-red/10 to-black p-5 text-white hover:border-neon-red">
+                  {gallery.cover
+                    ? <img src={gallery.cover} alt="" loading="lazy" className="mb-3 aspect-[4/3] w-full object-cover" />
+                    : <Camera aria-hidden="true" className="mb-3 h-6 w-6 text-neon-red" />}
                   <h3 className="font-heading text-lg">{gallery.title || "Event photo album"}</h3>
-                  <p className="mt-2 text-sm text-gray-300">{gallery.partner_name} · View on Picflow</p>
-                </a>
+                  <p className="mt-2 text-sm text-gray-300">{gallery.partner_name} · Explore album</p>
+                </Link>
               ))}
             </div>
           </div>
