@@ -48,10 +48,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             error = fallback.error;
         }
 
-        if (error) {
-            console.error('Error fetching galleries:', error);
-            return res.status(500).json({ error: error.message });
-        }
+        if (error) console.warn('Published gallery records unavailable; showing verified public album links:', error.message);
 
         // Confirm dates and unique matches against live public events. An unavailable
         // event lookup does not prevent browsing the partner links.
