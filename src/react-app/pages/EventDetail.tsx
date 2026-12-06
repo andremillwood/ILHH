@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { Calendar, Camera, Download, ExternalLink, MapPin, Mic2, Share2, Ticket, Users } from "lucide-react";
 import Navigation from "@/react-app/components/Navigation";
 import Footer from "@/react-app/components/Footer";
@@ -23,6 +23,7 @@ interface EventGallery {
 export default function EventDetail() {
   const { eventId } = useParams();
   const navigate = useNavigate();
+  const { hash } = useLocation();
   const [event, setEvent] = useState<EventWithDJs | null>(null);
   const [relatedEvents, setRelatedEvents] = useState<EventWithDJs[]>([]);
   const [galleries, setGalleries] = useState<EventGallery[]>([]);
@@ -50,6 +51,16 @@ export default function EventDetail() {
     });
     return () => controller.abort();
   }, [eventId]);
+
+  useEffect(() => {
+    if (loading || !event || !/^(#tables|#guest-list|#presold)$/.test(hash)) return;
+    const frame = requestAnimationFrame(() => {
+      const target = document.getElementById(hash.slice(1));
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: "start" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [event, hash, loading]);
 
   if (loading) {
     return (
@@ -169,6 +180,12 @@ export default function EventDetail() {
 
             {holiday && isNewYearsEve(event) && event.event_date >= jamaicaDateKey() && <HolidayAdmission />}
             {(dec10 || (holiday && !isNewYearsEve(event))) && <p className="mb-5 font-heading text-xl text-white">Free admission</p>}
+            {holiday && !isNewYearsEve(event) && event.event_date >= jamaicaDateKey() && (
+              <section id="tables" tabIndex={-1} className="mb-8 scroll-mt-28 border border-white/30 bg-black/80 p-5" aria-label="Christmas Eve tables">
+                <h2 className="font-heading text-xl text-white">Christmas Eve tables</h2>
+                <p className="mt-2 text-sm text-gray-200">General admission is free while there’s space. Table requests aren’t open yet.</p>
+              </section>
+            )}
             <div className="flex flex-col sm:flex-row gap-4">
               {designated && (
                 <Link to={`/rsvp/${event.id}`} className="px-8 py-4 neon-border bg-neon-red text-black hover:bg-black hover:text-neon-red transition font-heading text-xl uppercase tracking-wider text-center">

@@ -13,6 +13,7 @@ const knownCovers: Readonly<Record<number, {date: string; url: string}>> = {
     42: { date: '2026-10-29', url: '/flyers/archive/ilhh-2026-10-29.webp' },
     43: { date: '2026-11-05', url: '/flyers/archive/ilhh-2026-11-05.webp' },
     46: { date: '2026-11-26', url: '/flyers/archive/ilhh-2026-11-26.webp' },
+    47: { date: '2026-12-03', url: '/flyers/archive/ilhh-2026-12-03.webp' },
 };
 
 export function withArchivedFlyer<T extends {id: number; event_date: string; flyer_url?: string | null}>(event: T): T {

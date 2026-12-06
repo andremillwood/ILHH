@@ -188,8 +188,32 @@ export default function Home() {
     <div className="min-h-screen bg-black graffiti-texture">
       <Navigation />
 
+      {holidayEvents.length > 0 && (
+        <aside aria-label="Holiday nights" className="border-b border-amber-300/35 bg-[#181108] px-4 pb-3 pt-24 text-white">
+          <div className="mx-auto grid max-w-7xl gap-2 sm:grid-cols-2 sm:divide-x sm:divide-white/15">
+            {holidayEvents.some(event => !isNewYearsEve(event)) && (
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pr-2">
+                <div><p className="text-sm font-bold text-amber-200">Dec 24 · Christmas Eve</p>
+                  <p className="text-xs text-gray-200">Free entry · Limited room capacity</p></div>
+                <Link className="rounded border border-amber-200/50 px-2.5 py-2 text-xs font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200" to="/events/50#tables">Table details</Link>
+              </div>
+            )}
+            {holidayEvents.some(isNewYearsEve) && (
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 sm:pl-4">
+                <div><p className="text-sm font-bold text-amber-200">Dec 31 · New Year’s Eve</p>
+                  <p className="text-xs text-gray-200">Limited free list · J$1,500 presold</p></div>
+                <div className="flex flex-wrap gap-1.5">
+                  <Link className="rounded border border-amber-200/50 px-2.5 py-2 text-xs font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200" to="/events/51#guest-list">Check free RSVP</Link>
+                  <Link className="rounded bg-amber-200 px-2.5 py-2 text-xs font-bold text-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200" to="/events/51#presold">Check presold</Link>
+                </div>
+              </div>
+            )}
+          </div>
+        </aside>
+      )}
+
       {/* Hero Section */}
-      <section className="relative min-h-[92vh] overflow-hidden border-b-8 border-neon-red pt-20">
+      <section className={`relative min-h-[92vh] overflow-hidden border-b-8 border-neon-red ${holidayEvents.length ? "pt-0" : "pt-20"}`}>
         <div className="absolute inset-0 z-0">
           <img
             src={activeSlide.image}

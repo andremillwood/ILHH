@@ -48,7 +48,7 @@ export default function HolidayAdmission() {
 
   return (
     <section aria-label="New Year’s Eve admission" className="mb-8 grid gap-4 sm:grid-cols-2">
-      <div className="border border-white/30 bg-black/80 p-5">
+      <div id="presold" tabIndex={-1} className="scroll-mt-28 border border-white/30 bg-black/80 p-5">
         <h2 className="font-heading text-xl text-white">Presold tickets</h2>
         <p className="mt-2 text-white">J${newYearsEve.presold.toLocaleString("en-JM")} presold · J${newYearsEve.gate.toLocaleString("en-JM")} at the gate</p>
         <p className="my-3 text-sm text-gray-300">Presold tickets are paid admission and are separate from the free RSVP list.</p>
@@ -56,7 +56,7 @@ export default function HolidayAdmission() {
           ? <a className="press-button inline-block" href={status.checkoutUrl}>Buy presold tickets</a>
           : <p className="text-sm text-gray-300">{status ? "Presold checkout is not open." : "Checking ticket availability…"}</p>}
       </div>
-      <div className="border border-white/30 bg-black/80 p-5">
+      <div id="guest-list" tabIndex={-1} className="scroll-mt-28 border border-white/30 bg-black/80 p-5">
         <h2 className="font-heading text-xl text-white">Limited RSVP guest list</h2>
         <p className="my-3 text-sm text-gray-300">A confirmed RSVP spot grants free entry for one person. Spots are limited and separate from paid tickets.</p>
         {code ? <div role="status" className="space-y-2 text-sm text-white">
