@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { adminEmails, emailSenders, sendBrandedEmail, siteUrl } from './_lib/email.js';
 import { enforceRateLimit } from './_lib/rate-limit.js';
+import { withArchivedFlyer } from './_lib/archive-flyers.js';
 import { withHolidayEditorial } from './_lib/holiday-editorial.js';
 import { trackAnalyticsEvent } from './_lib/analytics.js';
 
@@ -126,7 +127,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 throw error;
             }
 
-            return res.status(200).json(withHolidayEditorial({ ...event, djs: event.event_djs || [] }));
+            return res.status(200).json(withArchivedFlyer(withHolidayEditorial({ ...event, djs: event.event_djs || [] })));
         }
 
         // Get all events
@@ -158,7 +159,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     ]
                 };
             }
-            return withHolidayEditorial({ ...event, djs });
+            return withArchivedFlyer(withHolidayEditorial({ ...event, djs }));
         });
 
         return res.status(200).json(transformedEvents || []);

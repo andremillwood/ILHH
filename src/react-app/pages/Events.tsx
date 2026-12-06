@@ -271,7 +271,7 @@ export default function Events() {
                   >
                     <div className="grid gap-7 md:grid-cols-[260px_1fr_120px] lg:grid-cols-[320px_1fr_140px]">
                       <Link to={`/events/${event.id}`} className="relative block aspect-[2/3] overflow-hidden bg-white/5">
-                        <img src={event.flyer_url || '/brand/ilhh-logo.png'} alt={`${event.title} flyer`} className={`h-full w-full ${isHolidayEvent(event) || isDecember10(event) ? "object-contain" : "object-cover"} transition duration-500 group-hover:scale-[1.03]`} />
+                        <img src={event.flyer_url || '/brand/ilhh-logo.png'} alt={`${event.title} flyer`} className={`h-full w-full ${event.event_date < today || isHolidayEvent(event) || isDecember10(event) ? "object-contain" : "object-cover"} transition duration-500 group-hover:scale-[1.03]`} />
                         {isPast && <span className="absolute left-0 top-5 bg-black px-4 py-2 font-heading text-sm font-bold uppercase tracking-widest text-white">Archive</span>}
                       </Link>
                       <div>
