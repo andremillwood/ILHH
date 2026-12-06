@@ -18,6 +18,17 @@ export const formatEventDate = (eventDate: string) => {
   });
 };
 
+export const isWeeklyPlaceholder = (event: Pick<EventWithDJs, "title" | "sub_theme">) =>
+  event.title.trim().toLowerCase() === "ilhh weekly" && (!event.sub_theme || event.sub_theme.trim().toLowerCase() === "details tba");
+
+const jamaicaDay = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/Jamaica", year: "numeric", month: "2-digit", day: "2-digit",
+});
+export const jamaicaDateKey = (date = new Date()) => {
+  const parts = jamaicaDay.formatToParts(date);
+  return ["year", "month", "day"].map(type => parts.find(part => part.type === type)?.value).join("-");
+};
+
 export const isDesignatedRsvpEvent = (eventOrTitle: string | Pick<EventWithDJs, "title" | "theme" | "venue_name" | "event_date">) => {
   if (typeof eventOrTitle === "string") {
     const normalizedTitle = eventOrTitle.toLowerCase();

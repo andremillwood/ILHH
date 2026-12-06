@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router";
-import { BarChart3, Bookmark, CalendarDays, ChevronDown, FileText, LayoutDashboard, Menu, Mic2, Minus, Music, PenLine, Plus, Search, ShoppingBag, Sparkles, Tag, Trash2, UserCircle, Users, X } from "lucide-react";
+import { BarChart3, Bookmark, CalendarDays, Camera, ChevronDown, FileText, LayoutDashboard, Menu, Mic2, Minus, Music, PenLine, Plus, ShoppingBag, Tag, Trash2, UserCircle, Users, X } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "@/lib/AuthContext";
 import SearchBar from "@/react-app/components/SearchBar";
@@ -40,32 +40,13 @@ export default function Navigation() {
 
   return (
     <div className="fixed top-0 left-0 right-0 z-50">
-      {/* Site-wide Top Announcement Bar for Independence Event */}
-      <div className="bg-gradient-to-r from-amber-500 via-emerald-600 to-zinc-950 text-black py-1.5 px-4 text-center font-heading text-xs uppercase tracking-wider flex items-center justify-center gap-2 border-b border-amber-400/40">
-        <span className="bg-black text-amber-400 font-black px-2 py-0.5 rounded text-[10px] tracking-widest">
-          AUG 6 SPECIAL
-        </span>
-        <span className="font-bold text-white">
-          Independence Day: Jay-Z Black Album Tribute
-        </span>
-        <span className="hidden md:inline text-amber-200 text-[11px]">
-          • FREE w/ RSVP in Full Black • $500 w/ RSVP • $1,000 Gate
-        </span>
-        <Link
-          to="/independence"
-          className="ml-2 px-2.5 py-0.5 bg-black text-amber-400 font-black hover:bg-amber-400 hover:text-black transition rounded text-[11px]"
-        >
-          RSVP NOW &rarr;
-        </Link>
-      </div>
-
       <nav className="border-b-4 border-neon-red bg-black/95">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-20">
             <div className="flex items-center">
               <Link to="/" className="flex items-center">
                 <img
-                  src="https://mocha-cdn.com/019a95be-5809-78f9-888f-432287444de7/ilhh_logo1.png"
+                  src="/brand/ilhh-logo.png"
                   alt="This Is Hip Hop Caribbean"
                   className="h-12 w-auto"
                 />
@@ -81,10 +62,6 @@ export default function Navigation() {
 
             {/* Desktop Navigation */}
             <div className="hidden lg:flex items-center space-x-5">
-              <Link to="/independence" className="relative text-amber-400 hover:text-amber-300 transition font-heading uppercase tracking-wider text-sm font-bold">
-                Aug 6th
-                <span className="ml-1 text-[9px] bg-emerald-500 text-black px-1 py-0.5 rounded font-black">SPECIAL</span>
-              </Link>
               <Link to="/" className={linkClass("/")}>
                 Home
               </Link>
@@ -104,6 +81,9 @@ export default function Navigation() {
               </button>
               {isMegaOpen && <MegaMenu />}
             </div>
+            <Link to="/gallery" className={linkClass("/gallery")}>
+              Galleries
+            </Link>
             <Link to="/merch" className={linkClass("/merch")}>
               Merch
             </Link>
@@ -180,13 +160,17 @@ export default function Navigation() {
           </div>
 
           {/* Mobile menu button */}
+          <div className="flex items-center gap-4 lg:hidden">
+          <Link to="/gallery" className={linkClass("/gallery")} onClick={() => setIsOpen(false)}>Galleries</Link>
           <button
             onClick={() => setIsOpen(!isOpen)}
             className="lg:hidden text-white"
             aria-label="Toggle menu"
+            aria-expanded={isOpen}
           >
             {isOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
           </button>
+          </div>
         </div>
       </div>
 
@@ -301,14 +285,13 @@ export default function Navigation() {
 }
 
 const mobileMenuLinks = [
-  { to: "/independence", label: "Aug 6th Special", icon: Sparkles },
   { to: "/home", label: "Home", icon: LayoutDashboard },
   { to: "/events", label: "Events", icon: CalendarDays },
   { to: "/happy-hour", label: "Happy Hour", icon: Tag },
   { to: "/music", label: "Music", icon: Music },
   { to: "/stories", label: "Stories", icon: FileText },
   { to: "/directory", label: "Directory", icon: Mic2 },
-  { to: "/gallery", label: "Gallery", icon: Search },
+  { to: "/gallery", label: "Galleries", icon: Camera },
 ];
 
 const studioLinks = [

@@ -29,8 +29,10 @@ interface Gallery {
 export default function Gallery() {
   const [galleries, setGalleries] = useState<Gallery[]>([]);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [visibleLimit, setVisibleLimit] = useState(12);
   const [errorMessage, setErrorMessage] = useState("");
-  const [selectedImage, setSelectedImage] = useState<{ url: string; partner: string } | null>(null);
+  const [selectedImage, setSelectedImage] = useState<{ url: string; partner: string; downloadable: boolean } | null>(null);
 
   useEffect(() => {
     fetch("/api/galleries")
@@ -52,6 +54,11 @@ export default function Gallery() {
       });
   }, []);
 
+  const visibleGalleries = galleries.filter(gallery =>
+    [gallery.title, gallery.partner_name, gallery.description, gallery.events?.title]
+      .some(value => value?.toLowerCase().includes(search.trim().toLowerCase()))
+  );
+
   return (
     <div className="min-h-screen bg-black graffiti-texture">
       <Navigation />
@@ -66,8 +73,19 @@ export default function Gallery() {
             <p className="mt-6 max-w-3xl font-body text-lg leading-8 text-gray-300">
               Documentary frames from the room: selectors, dancers, crews and the people carrying Kingston nightlife.
             </p>
+            <a href="https://skkanme.picflow.com/" target="_blank" rel="noopener noreferrer" className="press-button-secondary mt-5 inline-flex">
+              <ExternalLink className="mr-2 h-4 w-4" /> Visit Skkan Media Entertainment
+            </a>
           </div>
 
+          {!loading && !errorMessage && galleries.length > 0 && (
+            <label className="mb-6 block max-w-md text-sm text-white">
+              Find a gallery by title, date or partner
+              <input type="search" value={search} onChange={e => { setSearch(e.target.value); setVisibleLimit(12); }}
+                placeholder="Try Nov 12 or Skkan"
+                className="mt-2 block w-full border border-white/30 bg-black px-3 py-2 text-white" />
+            </label>
+          )}
           {loading ? (
             <div className="text-center text-white font-heading text-xl">
               Loading galleries...
@@ -80,45 +98,35 @@ export default function Gallery() {
                 </p>
               </div>
             </div>
-          ) : galleries.length === 0 ? (
+          ) : visibleGalleries.length === 0 ? (
             <div className="text-center">
               <div className="neon-border bg-black/80 backdrop-blur-md p-12 inline-block">
                 <p className="text-gray-400 font-heading text-lg mb-4">
-                  Photo galleries coming soon
+                  {search ? "No albums match that search" : "Photo galleries coming soon"}
                 </p>
                 <p className="text-gray-500 text-sm font-heading">
-                  Check back after the next event for fresh shots
+                  {search ? "Try a different title, date or partner." : "Check back after the next event for fresh shots"}
                 </p>
               </div>
             </div>
           ) : (
+            <>
             <div className="grid gap-10 md:grid-cols-2">
-              {galleries.map((gallery) => (
+              {visibleGalleries.slice(0, visibleLimit).map((gallery) => (
                 <div
                   key={gallery.id}
                   className="group overflow-hidden border-t border-white/30 bg-black pt-4 transition"
                 >
-                  <div 
-                    className="relative aspect-[4/3] cursor-pointer overflow-hidden bg-black"
-                    onClick={() => gallery.featured_image_url && setSelectedImage({ url: gallery.featured_image_url, partner: gallery.partner_name })}
-                  >
-                    {gallery.featured_image_url ? (
-                      <img
-                        src={gallery.featured_image_url}
-                        alt={gallery.partner_name}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center">
-                        <Camera className="w-16 h-16 text-neon-red opacity-50" />
-                      </div>
-                    )}
-                    {gallery.featured_image_url && (
-                      <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                        <Camera className="w-12 h-12 text-neon-red" />
-                      </div>
-                    )}
-                  </div>
+                  {gallery.featured_image_url ? (
+                    <button type="button" className="relative block w-full aspect-[4/3] cursor-pointer overflow-hidden bg-black"
+                      aria-label={`View cover image for ${gallery.title || gallery.partner_name}`}
+                      onClick={() => gallery.featured_image_url && setSelectedImage({
+                        url: gallery.featured_image_url, partner: gallery.partner_name, downloadable: gallery.allow_download !== false
+                      })}>
+                      <img src={gallery.featured_image_url} alt="" loading="lazy"
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                    </button>
+                  ) : <Camera aria-hidden="true" className="h-8 w-8 text-neon-red" />}
 
                   <div className="px-1 py-5">
                     <div className="flex items-center justify-between mb-3">
@@ -138,6 +146,7 @@ export default function Gallery() {
                       )}
                     </div>
 
+                    <p className="mb-2 text-sm text-gray-300">Photos by {gallery.partner_name}</p>
                     {gallery.description && (
                       <p className="text-gray-400 text-sm font-heading mb-4">
                         {gallery.description}
@@ -155,7 +164,7 @@ export default function Gallery() {
                           <button
                             key={image.id}
                             type="button"
-                            onClick={() => setSelectedImage({ url: image.image_url, partner: image.caption || gallery.title || gallery.partner_name })}
+                            onClick={() => setSelectedImage({ url: image.image_url, partner: image.caption || gallery.title || gallery.partner_name, downloadable: gallery.allow_download !== false && image.downloadable !== false })}
                             className="aspect-square bg-black overflow-hidden border border-white/10 hover:border-neon-red"
                           >
                             <img src={image.thumbnail_url || image.image_url} alt={image.caption || gallery.partner_name} className="w-full h-full object-cover" />
@@ -173,13 +182,19 @@ export default function Gallery() {
                         onClick={(e) => e.stopPropagation()}
                       >
                         <ExternalLink className="w-4 h-4 mr-2" />
-                        View Full Gallery
+                        View Full Gallery <span className="sr-only">: {gallery.title || gallery.partner_name}</span>
                       </a>
                     )}
                   </div>
                 </div>
               ))}
             </div>
+            {visibleGalleries.length > visibleLimit && (
+              <button type="button" className="press-button-secondary mt-8" onClick={() => setVisibleLimit(limit => limit + 12)}>
+                Show more galleries
+              </button>
+            )}
+            </>
           )}
         </div>
       </div>
@@ -205,9 +220,9 @@ export default function Gallery() {
             <p className="text-white font-heading text-center mt-4 text-xl">
               {selectedImage.partner}
             </p>
-            <a href={selectedImage.url} download className="mx-auto mt-4 flex w-fit items-center gap-2 px-5 py-3 neon-border bg-neon-red text-black hover:bg-black hover:text-neon-red transition font-heading uppercase">
+            {selectedImage.downloadable && <a href={selectedImage.url} download className="mx-auto mt-4 flex w-fit items-center gap-2 px-5 py-3 neon-border bg-neon-red text-black hover:bg-black hover:text-neon-red transition font-heading uppercase">
               <Download className="w-4 h-4" /> Download Image
-            </a>
+            </a>}
           </div>
         </div>
       )}

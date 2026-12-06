@@ -6,7 +6,9 @@ import Footer from "@/react-app/components/Footer";
 import ShareButtons from "@/react-app/components/ShareButtons";
 import EngagementBar from "@/react-app/components/EngagementBar";
 import type { EventWithDJs } from "@/shared/types";
-import { formatEventDate, isDesignatedRsvpEvent, slugify } from "@/react-app/lib/platform";
+import HolidayAdmission from "@/react-app/components/HolidayAdmission";
+import { christmasEveLineup, isDecember10, isHolidayEvent, isNewYearsEve } from "@/shared/holiday-events";
+import { formatEventDate, isDesignatedRsvpEvent, isWeeklyPlaceholder, jamaicaDateKey, slugify } from "@/react-app/lib/platform";
 
 interface EventGallery {
   id: number;
@@ -29,21 +31,24 @@ export default function EventDetail() {
   useEffect(() => {
     if (!eventId) return;
 
+    const controller = new AbortController();
+    const request = (url: string) => fetch(url, { signal: controller.signal })
+      .then(res => res.ok ? res.json() : null)
+      .catch(() => null);
+    setEvent(null);
+    setLoading(true);
     Promise.all([
-      fetch(`/api/events?id=${eventId}`).then((res) => res.json()),
-      fetch("/api/events").then((res) => res.json()),
-      fetch(`/api/galleries?event_id=${eventId}`).then((res) => res.json()),
-    ])
-      .then(([eventData, eventsData, galleryData]) => {
-        setEvent(eventData);
-        setRelatedEvents((eventsData as EventWithDJs[]).filter((item) => String(item.id) !== eventId).slice(0, 3));
-        setGalleries(Array.isArray(galleryData) ? galleryData : []);
-        setLoading(false);
-      })
-      .catch((err) => {
-        console.error(err);
-        setLoading(false);
-      });
+      request(`/api/events?id=${encodeURIComponent(eventId)}`),
+      request("/api/events"),
+      request(`/api/galleries?event_id=${encodeURIComponent(eventId)}`),
+    ]).then(([eventData, eventsData, galleryData]) => {
+      if (controller.signal.aborted) return;
+      setEvent(eventData && Array.isArray(eventData.djs) ? eventData : null);
+      setRelatedEvents(Array.isArray(eventsData) ? eventsData.filter((item: EventWithDJs) => String(item.id) !== eventId && item.event_date >= jamaicaDateKey() && !isWeeklyPlaceholder(item)).slice(0, 3) : []);
+      setGalleries(Array.isArray(galleryData) ? galleryData : []);
+      setLoading(false);
+    });
+    return () => controller.abort();
   }, [eventId]);
 
   if (loading) {
@@ -68,7 +73,11 @@ export default function EventDetail() {
     );
   }
 
-  const designated = isDesignatedRsvpEvent(event);
+  const placeholder = isWeeklyPlaceholder(event);
+  const holiday = isHolidayEvent(event) && !placeholder;
+  const dec10 = isDecember10(event) && !placeholder;
+  const lineup = holiday && !isNewYearsEve(event) && !event.djs.length ? christmasEveLineup : event.djs;
+  const designated = !placeholder && !holiday && !dec10 && isDesignatedRsvpEvent(event) && event.event_date >= jamaicaDateKey();
 
   return (
     <div className="min-h-screen bg-black graffiti-texture">
@@ -85,11 +94,11 @@ export default function EventDetail() {
         <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/85 to-black" />
         <div className="relative z-10 max-w-7xl mx-auto grid lg:grid-cols-[0.85fr_1.15fr] gap-10 items-center">
           <div className="neon-border bg-black/80 overflow-hidden">
-            <div className="aspect-[4/5]">
+            <div className={(dec10 || (holiday && !isNewYearsEve(event))) ? "aspect-[9/16]" : "aspect-[4/5]"}>
               <img
-                src={event.flyer_url || "https://mocha-cdn.com/019a95be-5809-78f9-888f-432287444de7/ilhh_logo1.png"}
-                alt={event.title}
-                className="w-full h-full object-cover"
+                src={event.flyer_url || "/brand/ilhh-logo.png"}
+                alt={event.flyer_url ? event.title : "I Luv Hip Hop logo"}
+                className={holiday || dec10 ? "w-full h-full object-contain" : "w-full h-full object-cover"}
               />
             </div>
           </div>
@@ -97,7 +106,7 @@ export default function EventDetail() {
           <div>
             <span className="inline-flex items-center px-4 py-2 bg-neon-red text-black font-heading uppercase tracking-wider text-sm mb-5">
               <Ticket className="w-4 h-4 mr-2" />
-              {designated ? "Designated RSVP Event" : "Promoted Hip Hop Event"}
+              {placeholder ? "Details to be announced" : holiday ? "Holiday edition" : dec10 ? "Thursday edition" : designated ? "Designated RSVP Event" : "Promoted Hip Hop Event"}
             </span>
             <h1 className="font-display text-6xl md:text-9xl neon-text-simple mb-4">
               {event.title}
@@ -148,7 +157,7 @@ export default function EventDetail() {
               <div className="border border-neon-red/40 bg-black/70 p-5">
                 <Calendar className="w-7 h-7 text-neon-red mb-3" />
                 <p className="text-white font-heading">{formatEventDate(event.event_date)}</p>
-                {event.event_time && <p className="text-gray-400 font-heading">{event.event_time}</p>}
+                <p className="text-gray-400 font-heading">{event.event_time || "Doors to be announced"}</p>
               </div>
               <div className="border border-neon-red/40 bg-black/70 p-5">
                 <MapPin className="w-7 h-7 text-neon-red mb-3" />
@@ -158,6 +167,8 @@ export default function EventDetail() {
               </div>
             </div>
 
+            {holiday && isNewYearsEve(event) && event.event_date >= jamaicaDateKey() && <HolidayAdmission />}
+            {(dec10 || (holiday && !isNewYearsEve(event))) && <p className="mb-5 font-heading text-xl text-white">Free admission</p>}
             <div className="flex flex-col sm:flex-row gap-4">
               {designated && (
                 <Link to={`/rsvp/${event.id}`} className="px-8 py-4 neon-border bg-neon-red text-black hover:bg-black hover:text-neon-red transition font-heading text-xl uppercase tracking-wider text-center">
@@ -187,7 +198,8 @@ export default function EventDetail() {
           <div className="neon-border bg-black/80 p-8">
             <h2 className="font-display text-5xl text-white mb-6">LINEUP & CULTURE NOTES</h2>
             <div className="grid md:grid-cols-2 gap-5">
-              {event.djs.map((dj) => (
+              {lineup.length === 0 && <p className="text-gray-300">Lineup to be announced.</p>}
+              {lineup.map((dj) => (
                 <Link key={dj.id} to={`/profiles/${slugify(dj.dj_name)}`} className="border-l-2 border-neon-red pl-5 py-2 hover:bg-white/5 transition">
                   <Mic2 className="w-6 h-6 text-neon-red mb-2" />
                   <h3 className="font-heading text-2xl text-white">{dj.dj_name}</h3>
@@ -231,7 +243,7 @@ export default function EventDetail() {
                     </div>
                     {gallery.gallery_url && (
                       <a href={gallery.gallery_url} target="_blank" rel="noreferrer" className="text-neon-red hover:text-white font-heading uppercase flex items-center gap-2">
-                        Off-platform <ExternalLink className="w-4 h-4" />
+                        View partner album <ExternalLink className="w-4 h-4" />
                       </a>
                     )}
                   </div>

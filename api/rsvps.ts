@@ -3,6 +3,8 @@ import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { adminEmails, emailSenders, sendBrandedEmail, siteUrl } from './_lib/email.js';
 import { enforceRateLimit } from './_lib/rate-limit.js';
+import { usesSpecialAdmissionId } from '../src/shared/holiday-events.js';
+import { holidayAdmission } from './_lib/holiday-admission.js';
 import { trackAnalyticsEvent } from './_lib/analytics.js';
 
 const RsvpSchema = z.object({
@@ -38,6 +40,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const supabase = createClient(supabaseUrl, supabaseServiceKey, {
         auth: { persistSession: false }
     });
+
+    if (action === 'nye') return holidayAdmission(req, res, supabase);
 
     if (req.method === 'GET' && action === 'remind') {
         try {
@@ -107,6 +111,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
 
         const data = parseResult.data;
+        if (usesSpecialAdmissionId(data.event_id)) return res.status(409).json({ error: 'Use the event detail page for holiday admission.' });
 
         // Inline Supabase logic
         const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;

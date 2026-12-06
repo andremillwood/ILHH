@@ -1,11 +1,19 @@
 import { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router";
+import { Navigate, useParams, useNavigate } from "react-router";
 import { Calendar, MapPin, Mic2, CheckCircle } from "lucide-react";
 import Navigation from "@/react-app/components/Navigation";
 import Footer from "@/react-app/components/Footer";
 import type { EventWithDJs } from "@/shared/types";
 
-export default function Rsvp() {
+import { usesSpecialAdmissionId } from "@/shared/holiday-events";
+
+export default function RsvpRoute() {
+  const { eventId } = useParams();
+  if (usesSpecialAdmissionId(Number(eventId))) return <Navigate replace to={`/events/${eventId}`} />;
+  return <Rsvp />;
+}
+
+function Rsvp() {
   const { eventId } = useParams();
   const navigate = useNavigate();
   const [event, setEvent] = useState<EventWithDJs | null>(null);

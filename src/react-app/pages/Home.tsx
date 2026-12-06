@@ -9,13 +9,15 @@ import { useAuth } from "@/lib/AuthContext";
 import type { EventWithDJs, Mixtape, Article } from "@/shared/types";
 import { useMerchCatalog } from "@/react-app/lib/useMerchCatalog";
 import { merchCategories } from "@/react-app/lib/merchProducts";
-import { isDesignatedRsvpEvent } from "@/react-app/lib/platform";
+import { isDecember10, isHolidayEvent, isNewYearsEve } from "@/shared/holiday-events";
+import { isDesignatedRsvpEvent, isWeeklyPlaceholder, jamaicaDateKey } from "@/react-app/lib/platform";
 import { normalizeImageUrl } from "@/react-app/lib/imageUrls";
 
 interface Gallery {
   id: number;
   partner_name: string;
-  featured_image_url: string | null;
+  title: string | null;
+  gallery_url: string | null;
 }
 
 const memberStudioActions = [
@@ -72,7 +74,10 @@ export default function Home() {
       .then(([eventsData, mixtapesData, galleriesData, articlesData]) => {
         setEvents(eventsData);
         setMixtapes(mixtapesData.slice(0, 3));
-        setGalleries(galleriesData.slice(0, 6));
+        setGalleries(galleriesData.filter(gallery => {
+          try { const url = new URL(gallery.gallery_url || ""); return url.protocol === "https:" && url.hostname === "skkanme.picflow.com"; }
+          catch { return false; }
+        }).slice(0, 3));
         setArticles(articlesData.slice(0, 3));
         setLoading(false);
       })
@@ -82,15 +87,14 @@ export default function Home() {
       });
   }, []);
 
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-
-  const upcomingEvents = events.filter(event => {
-    return eventDateValue(event) >= now;
-  }).slice(0, 6);
-
-  const nextEvent = upcomingEvents.find((event) => isDesignatedRsvpEvent(event)) || upcomingEvents[0];
-  const otherEvent = upcomingEvents.find((event) => event.id !== nextEvent?.id);
+  const today = jamaicaDateKey();
+  const allUpcoming = events.filter(event => event.event_date >= today)
+    .sort((a, b) => a.event_date.localeCompare(b.event_date));
+  const confirmedUpcoming = allUpcoming.filter(event => !isWeeklyPlaceholder(event));
+  const upcomingEvents = allUpcoming.slice(0, 6);
+  const holidayEvents = confirmedUpcoming.filter(isHolidayEvent);
+  const nextEvent = confirmedUpcoming[0];
+  const otherEvent = confirmedUpcoming.find(event => event.id !== nextEvent?.id);
   const featuredProduct = merchProducts[0];
   const newProducts = merchProducts.slice(0, 4);
   const hotProducts = [...merchProducts]
@@ -101,17 +105,24 @@ export default function Home() {
   const latestMixtapes = mixtapes.slice(0, 4);
   const latestArticles = articles.slice(0, 4);
   const heroSlides = [
-    {
-      key: "independence-special",
-      eyebrow: "Jamaica Independence Special • Thursday Aug 6",
-      title: "DIRT OFF YOUR SHOULDERS",
-      body: "Celebrating Jay-Z The Black Album (20 Years of Greatness). FREE entry with RSVP in Full Black, $500 w/ RSVP, or $1,000 at the gate.",
-      to: "/independence",
-      cta: "RSVP FREE IN FULL BLACK",
-      image: "/flyers/aug-week1-independence.jpg",
-      meta: "Aug 6, 2026 / Dulce Lounge, Kingston",
+    ...(nextEvent && isDecember10(nextEvent) ? [{
+      key: "next-thursday", eyebrow: "Next Thursday · December 10",
+      title: nextEvent.title, body: nextEvent.description || "See event details.",
+      to: `/events/${nextEvent.id}`, cta: "Event details",
+      image: nextEvent.flyer_url || "/brand/ilhh-logo.png",
+      meta: [formatEventDate(nextEvent), nextEvent.venue_name].filter(Boolean).join(" / "),
       icon: Sparkles,
-    },
+    }] : []),
+    ...holidayEvents.map((event) => ({
+      key: `holiday-${event.id}`,
+      eyebrow: isNewYearsEve(event) ? "New Year’s Eve · December 31" : "Christmas Eve · December 24",
+      title: event.sub_theme && isNewYearsEve(event) ? event.sub_theme : event.title,
+      body: event.description || "See event details for the latest updates.",
+      to: `/events/${event.id}`, cta: "Event details",
+      image: event.flyer_url || "/brand/ilhh-logo.png",
+      meta: [formatEventDate(event), event.venue_address || event.venue_name || "Venue to be announced"].join(" / "),
+      icon: Sparkles,
+    })),
     {
       key: "merch",
       eyebrow: "Official Merch",
@@ -129,9 +140,9 @@ export default function Home() {
       key: "ilhh-weekly",
       eyebrow: "I Luv Hip Hop Weekly",
       title: nextEvent?.title || "I LUV HIP HOP THURSDAYS",
-      body: nextEvent?.description || "Become an ILHH member, RSVP for complimentary shots and drink specials, and reserve your table for Thursday night.",
-      to: nextEvent ? `/rsvp/${nextEvent.id}` : "/events",
-      cta: nextEvent ? "RSVP Now" : "Find Events",
+      body: nextEvent?.description || "See the calendar for upcoming editions and confirmed details.",
+      to: nextEvent ? `/events/${nextEvent.id}` : "/events",
+      cta: nextEvent ? "Event Details" : "Find Events",
       image: nextEvent?.flyer_url || "https://mocha-cdn.com/019a95be-5809-78f9-888f-432287444de7/hero-event-bg.png",
       meta: nextEvent ? `${nextEvent.event_date} / ${nextEvent.venue_name || "Venue TBA"}` : "Every Thursday / Dulce Lounge",
       icon: Ticket,
@@ -481,34 +492,22 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Independence Special Takeover Feature Banner */}
-      <section className="bg-gradient-to-r from-emerald-950 via-black to-amber-950 border-t-4 border-b-4 border-amber-500 py-12 px-4 relative overflow-hidden">
-        <div className="max-w-7xl mx-auto grid md:grid-cols-[1fr_auto] gap-8 items-center">
-          <div className="space-y-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-emerald-500/20 border border-emerald-400 text-emerald-400 rounded-full text-xs font-heading font-black tracking-widest uppercase">
-              <Sparkles className="w-3.5 h-3.5" />
-              JAMAICA INDEPENDENCE DAY SPECIAL • THURSDAY AUG 6TH
+      {holidayEvents.length > 0 && (
+        <section className="border-y border-white/20 bg-black px-4 py-12" aria-label="Holiday editions">
+          <div className="mx-auto max-w-7xl">
+            <h2 className="mb-5 font-display text-5xl uppercase text-white">Holiday editions</h2>
+            <div className="grid gap-4 md:grid-cols-2">
+              {holidayEvents.map((event) => (
+                <Link key={event.id} to={`/events/${event.id}`} className="block border border-white/20 p-5 text-white hover:border-neon-red">
+                  <p className="mb-2 text-neon-red">{formatEventDate(event)}</p>
+                  <h3 className="font-heading text-xl">{isNewYearsEve(event) ? "Great Gatsby Masquerade · New Year’s Eve" : "I Luv Hip Hop Christmas Eve"}</h3>
+                  <p className="mt-2">{isNewYearsEve(event) ? "J$1,500 presold · J$2,000 at the gate" : "Free admission · 22 Barbican Road"}</p>
+                </Link>
+              ))}
             </div>
-            <h2 className="font-display text-5xl md:text-7xl text-white uppercase tracking-tight">
-              DIRT OFF YOUR <span className="text-amber-400">SHOULDERS</span>
-            </h2>
-            <p className="font-heading text-lg text-amber-200">
-              Celebrating Jay-Z The Black Album (20 Years of Greatness) • Dulce Lounge, Kingston
-            </p>
-            <p className="text-sm font-heading text-gray-300">
-              Admission: <span className="text-emerald-400 font-bold">FREE in Full Black w/ RSVP</span> • <span className="text-amber-300 font-bold">$500 w/ RSVP</span> • <span className="text-white">$1,000 Gate</span>
-            </p>
           </div>
-          <div className="flex flex-col sm:flex-row gap-3">
-            <Link
-              to="/independence"
-              className="px-8 py-4 bg-amber-500 hover:bg-amber-400 text-black font-display text-lg uppercase tracking-wider text-center transition shadow-lg shadow-amber-500/20"
-            >
-              CLAIM FREE RSVP NOW
-            </Link>
-          </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* Weekly Board */}
       <section className="bg-[#111] px-4 py-20">
@@ -533,9 +532,9 @@ export default function Home() {
               >
                 <div className="relative aspect-[4/5] overflow-hidden bg-white/5">
                   <img
-                    src={nextEvent.flyer_url || "/flyers/aug-week1-independence.jpg"}
+                    src={nextEvent.flyer_url || "/brand/ilhh-logo.png"}
                     alt={`${nextEvent.title} flyer`}
-                    className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
+                    className={`h-full w-full ${isHolidayEvent(nextEvent) || isDecember10(nextEvent) ? "object-contain" : "object-cover"} transition duration-500 group-hover:scale-[1.03]`}
                   />
                 </div>
                 <div className="flex flex-col justify-between">
@@ -550,7 +549,7 @@ export default function Home() {
                     <h3 className="font-display text-4xl uppercase leading-none text-white md:text-6xl">{nextEvent.title}</h3>
                     {nextEvent.sub_theme && <p className="mt-2 font-heading text-2xl text-amber-400">{nextEvent.sub_theme}</p>}
                     <p className="mt-4 font-body text-gray-300">
-                      {nextEvent.description || nextEvent.theme || "RSVP, table reservations, happy hour energy, and the weekly hip hop home base."}
+                      {nextEvent.description || nextEvent.theme || "See event details for the latest confirmed information."}
                     </p>
                     {(nextEvent.id === 30 || nextEvent.event_date === "2026-08-06") && (
                       <div className="mt-3 inline-block p-2 bg-black/80 border border-amber-500/40 text-xs font-heading text-emerald-300">
@@ -560,7 +559,7 @@ export default function Home() {
                   </div>
                   <div className="mt-6 grid gap-3 font-heading text-white sm:grid-cols-2">
                     <p className="flex items-center"><Calendar className="mr-3 h-5 w-5 text-amber-400" />{formatEventDate(nextEvent)}</p>
-                    <p className="flex items-center"><MapPin className="mr-3 h-5 w-5 text-amber-400" />{nextEvent.venue_name || "Dulce Lounge"}</p>
+                    <p className="flex items-center"><MapPin className="mr-3 h-5 w-5 text-amber-400" />{nextEvent.venue_name || nextEvent.venue_address || "Venue TBA"}</p>
                   </div>
                 </div>
               </Link>
@@ -575,9 +574,9 @@ export default function Home() {
                   </span>
                   <span>
                     <span className="block font-heading uppercase text-white">{event.title}</span>
-                    <span className="block text-sm text-gray-500">{event.venue_name || "Venue TBA"}</span>
+                    <span className="block text-sm text-gray-500">{isWeeklyPlaceholder(event) ? "Details to be announced" : event.venue_name || event.venue_address || "Venue TBA"}</span>
                   </span>
-                  {isDesignatedRsvpEvent(event) ? <Ticket className="h-5 w-5 text-neon-red" /> : <Radio className="h-5 w-5 text-gray-500" />}
+                  {!isHolidayEvent(event) && !isDecember10(event) && !isWeeklyPlaceholder(event) && isDesignatedRsvpEvent(event) ? <Ticket className="h-5 w-5 text-neon-red" /> : <Radio className="h-5 w-5 text-gray-500" />}
                 </Link>
               ))}
             </div>
@@ -657,9 +656,9 @@ export default function Home() {
             </h2>
 
             {/* Countdown Timer */}
-            <div className="mb-12">
-              <CountdownTimer eventDate={nextEvent.event_date} eventTime={nextEvent.event_time || undefined} />
-            </div>
+            {nextEvent.event_time && <div className="mb-12">
+              <CountdownTimer eventDate={nextEvent.event_date} eventTime={nextEvent.event_time} />
+            </div>}
 
             <div className="glass-panel p-8 md:p-12">
               <div className="grid md:grid-cols-12 gap-8 items-center">
@@ -669,7 +668,7 @@ export default function Home() {
                     <img
                       src={nextEvent.title.includes("Dipset") ? "/flyers/dipset_forever.jpg" : (nextEvent.flyer_url || "https://mocha-cdn.com/019a95be-5809-78f9-888f-432287444de7/ilhh_logo1.png")}
                       alt={nextEvent.title}
-                      className="w-full h-full object-cover transform hover:scale-105 transition duration-700"
+                      className={`w-full h-full ${isHolidayEvent(nextEvent) || isDecember10(nextEvent) ? "object-contain" : "object-cover"} transform hover:scale-105 transition duration-700`}
                     />
                   </div>
                 </div>
@@ -692,12 +691,12 @@ export default function Home() {
                       </div>
                       <div className="flex items-center text-white">
                         <MapPin className="w-5 h-5 mr-3 text-neon-red" />
-                        <span className="font-heading">{nextEvent.venue_name || "Dulce Lounge"}</span>
+                        <span className="font-heading">{nextEvent.venue_name || nextEvent.venue_address || "Venue TBA"}</span>
                       </div>
-                      <div className="flex items-center text-white">
+                      {nextEvent.venue_name && nextEvent.venue_address && <div className="flex items-center text-white">
                         <MapPin className="w-5 h-5 mr-3 text-neon-red opacity-0" />
-                        <span className="font-heading text-gray-300">{nextEvent.venue_address || "22 Barbican Road"}</span>
-                      </div>
+                        <span className="font-heading text-gray-300">{nextEvent.venue_address}</span>
+                      </div>}
                     </div>
 
                     <div className="flex flex-col sm:flex-row gap-4 items-start">
@@ -708,9 +707,9 @@ export default function Home() {
                         Event Details
                       </Link>
                       <ShareButtons
-                        url={`/events`}
-                        title={`${nextEvent.sub_theme} - I Luv Hip Hop`}
-                        description={`Join us for ${nextEvent.theme} at ${nextEvent.venue_name}`}
+                        url={`/events/${nextEvent.id}`}
+                        title={`${nextEvent.title} - I Luv Hip Hop`}
+                        description={nextEvent.description || nextEvent.title}
                       />
                     </div>
                   </div>
@@ -832,25 +831,14 @@ export default function Home() {
               </Link>
             </div>
 
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+            <div className="grid gap-4 md:grid-cols-3">
               {galleries.map((gallery) => (
-                <Link
-                  key={gallery.id}
-                  to="/gallery"
-                  className="group aspect-square overflow-hidden neon-border bg-black/80"
-                >
-                  {gallery.featured_image_url ? (
-                    <img
-                      src={gallery.featured_image_url}
-                      alt={gallery.partner_name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-neon-red/20 to-black">
-                      <Camera className="w-16 h-16 text-neon-red opacity-50" />
-                    </div>
-                  )}
-                </Link>
+                <a key={gallery.id} href={gallery.gallery_url!} target="_blank" rel="noopener noreferrer"
+                  className="block border border-neon-red/30 bg-gradient-to-br from-neon-red/10 to-black p-5 text-white hover:border-neon-red">
+                  <Camera aria-hidden="true" className="mb-3 h-6 w-6 text-neon-red" />
+                  <h3 className="font-heading text-lg">{gallery.title || "Event photo album"}</h3>
+                  <p className="mt-2 text-sm text-gray-300">{gallery.partner_name} · View on Picflow</p>
+                </a>
               ))}
             </div>
           </div>

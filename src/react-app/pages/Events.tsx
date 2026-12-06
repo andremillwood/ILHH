@@ -4,7 +4,8 @@ import { Calendar, MapPin, Mic2, Filter, Radio, Ticket, Search, SlidersHorizonta
 import Navigation from "@/react-app/components/Navigation";
 import Footer from "@/react-app/components/Footer";
 import type { EventWithDJs } from "@/shared/types";
-import { isDesignatedRsvpEvent } from "@/react-app/lib/platform";
+import { isDecember10, isHolidayEvent, isNewYearsEve } from "@/shared/holiday-events";
+import { isDesignatedRsvpEvent, isWeeklyPlaceholder, jamaicaDateKey } from "@/react-app/lib/platform";
 
 type EventFilter = "upcoming" | "past" | "all";
 type EventTypeFilter = "all" | "ilhh" | "rsvp" | "promoted";
@@ -44,8 +45,7 @@ export default function Events() {
       });
   }, []);
 
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
+  const today = jamaicaDateKey();
 
   const monthOptions = useMemo(() => {
     const keys = Array.from(new Set(events.map(monthKey))).sort();
@@ -57,18 +57,18 @@ export default function Events() {
 
     return events
       .filter((event) => {
-        const eventDate = eventDateValue(event);
-        if (filter === "upcoming" && eventDate < now) return false;
-        if (filter === "past" && eventDate >= now) return false;
+        if (filter === "upcoming" && event.event_date < today) return false;
+        if (filter === "past" && event.event_date >= today) return false;
         if (monthFilter !== "all" && monthKey(event) !== monthFilter) return false;
 
-        const isDesignated = isDesignatedRsvpEvent(event);
+        const isPlaceholder = isWeeklyPlaceholder(event);
+        const isDesignated = !isHolidayEvent(event) && !isDecember10(event) && !isPlaceholder && isDesignatedRsvpEvent(event);
         const isIlhh = [event.title, event.theme, event.sub_theme, event.venue_name].filter(Boolean).join(" ").toLowerCase().includes("ilhh")
           || [event.title, event.theme, event.sub_theme].filter(Boolean).join(" ").toLowerCase().includes("i luv hip hop")
           || isDesignated;
 
-        if (typeFilter === "rsvp" && !isDesignated) return false;
-        if (typeFilter === "promoted" && isDesignated) return false;
+        if (typeFilter === "rsvp" && !isDesignated && !(isNewYearsEve(event) && !isPlaceholder)) return false;
+        if (typeFilter === "promoted" && (isDesignated || isHolidayEvent(event) || isPlaceholder)) return false;
         if (typeFilter === "ilhh" && !isIlhh) return false;
 
         if (!search) return true;
@@ -89,13 +89,13 @@ export default function Events() {
         const diff = eventDateValue(a).getTime() - eventDateValue(b).getTime();
         return sortOrder === "date-desc" ? -diff : diff;
       });
-  }, [events, filter, monthFilter, now, query, sortOrder, typeFilter]);
+  }, [events, filter, monthFilter, today, query, sortOrder, typeFilter]);
 
   const upcomingCount = events.filter((e) => {
-    return eventDateValue(e) >= now;
+    return e.event_date >= today;
   }).length;
   const pastCount = events.filter((e) => {
-    return eventDateValue(e) < now;
+    return e.event_date < today;
   }).length;
   const clearFilters = () => {
     setFilter("upcoming");
@@ -185,7 +185,7 @@ export default function Events() {
                 >
                   <option value="all">All types</option>
                   <option value="ilhh">ILHH Weekly</option>
-                  <option value="rsvp">RSVP perks</option>
+                  <option value="rsvp">RSVP events</option>
                   <option value="promoted">Promoted only</option>
                 </select>
               </label>
@@ -260,8 +260,8 @@ export default function Events() {
             <div className="space-y-14">
               {filteredEvents.map((event) => {
                 const eventDate = eventDateValue(event);
-                const isPast = eventDate < now;
-                const isDesignated = isDesignatedRsvpEvent(event);
+                const isPast = event.event_date < today;
+                const isDesignated = !isHolidayEvent(event) && !isDecember10(event) && !isWeeklyPlaceholder(event) && isDesignatedRsvpEvent(event);
 
                 return (
                   <div
@@ -271,7 +271,7 @@ export default function Events() {
                   >
                     <div className="grid gap-7 md:grid-cols-[260px_1fr_120px] lg:grid-cols-[320px_1fr_140px]">
                       <Link to={`/events/${event.id}`} className="relative block aspect-[2/3] overflow-hidden bg-white/5">
-                        <img src={event.flyer_url || '/ilhh_logo1.png'} alt={`${event.title} flyer`} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" />
+                        <img src={event.flyer_url || '/brand/ilhh-logo.png'} alt={`${event.title} flyer`} className={`h-full w-full ${isHolidayEvent(event) || isDecember10(event) ? "object-contain" : "object-cover"} transition duration-500 group-hover:scale-[1.03]`} />
                         {isPast && <span className="absolute left-0 top-5 bg-black px-4 py-2 font-heading text-sm font-bold uppercase tracking-widest text-white">Archive</span>}
                       </Link>
                       <div>
@@ -290,7 +290,7 @@ export default function Events() {
                             ) : (
                               <>
                                 <Radio className="w-3 h-3 mr-2" />
-                                Promoted Hip Hop Event
+                                {isWeeklyPlaceholder(event) ? "Details to be announced" : isHolidayEvent(event) ? "Holiday edition" : isDecember10(event) ? "Thursday edition" : "Promoted Hip Hop Event"}
                               </>
                             )}
                           </span>
@@ -388,7 +388,7 @@ export default function Events() {
                               Event Details
                             </Link>
                             <p className="text-sm text-gray-500 font-heading">
-                              Listed for discovery. RSVP and table reservations are available on designated I Luv Hip Hop events.
+                              {isWeeklyPlaceholder(event) ? "Check back for confirmed details." : isNewYearsEve(event) ? "J$1,500 presold · J$2,000 at the gate" : (isHolidayEvent(event) || isDecember10(event)) ? "Free admission" : "Listed for discovery."}
                             </p>
                           </div>
                         )}
