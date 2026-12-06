@@ -79,7 +79,7 @@ export default function CountdownTimer({ eventDate, eventTime, className = '' }:
 
     const TimeBlock = ({ value, label }: { value: number; label: string }) => (
         <div className="flex flex-col items-center">
-            <div className="w-16 h-16 md:w-20 md:h-20 neon-border bg-black flex items-center justify-center">
+            <div className="w-12 h-12 min-[375px]:w-16 min-[375px]:h-16 md:w-20 md:h-20 neon-border bg-black flex items-center justify-center">
                 <span className="font-display text-3xl md:text-4xl text-white">{value.toString().padStart(2, '0')}</span>
             </div>
             <span className="font-heading text-xs md:text-sm text-gray-400 mt-2 uppercase tracking-wider">{label}</span>
@@ -87,7 +87,7 @@ export default function CountdownTimer({ eventDate, eventTime, className = '' }:
     );
 
     return (
-        <div className={`flex items-center justify-center gap-3 md:gap-4 ${className}`}>
+        <div className={`flex items-center justify-center gap-1.5 min-[375px]:gap-3 md:gap-4 ${className}`}>
             <TimeBlock value={timeLeft.days} label="Days" />
             <span className="font-display text-3xl text-neon-red mt-[-20px]">:</span>
             <TimeBlock value={timeLeft.hours} label="Hours" />

@@ -9,7 +9,8 @@ import { useAuth } from "@/lib/AuthContext";
 import type { EventWithDJs, Mixtape, Article } from "@/shared/types";
 import { useMerchCatalog } from "@/react-app/lib/useMerchCatalog";
 import { merchCategories } from "@/react-app/lib/merchProducts";
-import { isDecember10, isHolidayEvent, isNewYearsEve } from "@/shared/holiday-events";
+import { christmasEve, isDecember10, isHolidayEvent, isNewYearsEve, newYearsEve } from "@/shared/holiday-events";
+import { currentOrNextThursday, findThursdayEdition } from "@/shared/thursday";
 import { isDesignatedRsvpEvent, isWeeklyPlaceholder, jamaicaDateKey } from "@/react-app/lib/platform";
 import { normalizeImageUrl } from "@/react-app/lib/imageUrls";
 import { prepareAlbums, type Album, type GalleryRecord } from "@/react-app/lib/galleryArchive";
@@ -52,6 +53,9 @@ export default function Home() {
   const { user } = useAuth();
   const { products: merchProducts } = useMerchCatalog();
   const [events, setEvents] = useState<EventWithDJs[]>([]);
+  const [eventsLoading, setEventsLoading] = useState(true);
+  const [today, setToday] = useState(jamaicaDateKey);
+  const thursdayDate = currentOrNextThursday(new Date(`${today}T12:00:00-05:00`));
   const [mixtapes, setMixtapes] = useState<Mixtape[]>([]);
   const [galleries, setGalleries] = useState<Album[]>([]);
   const [articles, setArticles] = useState<Article[]>([]);
@@ -59,19 +63,33 @@ export default function Home() {
   const [activeHero, setActiveHero] = useState(0);
 
   useEffect(() => {
+    const timer = window.setInterval(() => setToday(jamaicaDateKey()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    const request = new AbortController();
+    safeJson<EventWithDJs[]>(fetch("/api/events", { signal: request.signal }), []).then(rows => {
+      if (!request.signal.aborted) {
+        setEvents(rows);
+        setEventsLoading(false);
+      }
+    });
+    return () => request.abort();
+  }, [thursdayDate]);
+
+  useEffect(() => {
     Promise.all([
-      safeJson<EventWithDJs[]>(fetch("/api/events"), []),
       safeJson<Mixtape[]>(fetch("/api/mixtapes"), []),
       safeJson<GalleryRecord[]>(fetch("/api/galleries"), []),
       safeJson<Article[]>(fetch("/api/articles"), []),
     ])
-      .then(([eventsData, mixtapesData, galleriesData, articlesData]) => {
-        setEvents(eventsData);
+      .then(([mixtapesData, galleriesData, articlesData]) => {
         setMixtapes(mixtapesData.slice(0, 3));
         setGalleries(prepareAlbums(galleriesData).filter(gallery => {
           try { const url = new URL(gallery.gallery_url || ""); return url.protocol === "https:" && url.hostname === "skkanme.picflow.com"; }
           catch { return false; }
-        }).slice(0, 3));
+        }).sort((a, b) => Number(Boolean(b.cover)) - Number(Boolean(a.cover))).slice(0, 3));
         setArticles(articlesData.slice(0, 3));
         setLoading(false);
       })
@@ -81,7 +99,12 @@ export default function Home() {
       });
   }, []);
 
-  const today = jamaicaDateKey();
+  const thursday = findThursdayEdition(events, thursdayDate);
+  const thursdayLabel = new Date(`${thursdayDate}T12:00:00-05:00`).toLocaleDateString("en-US",
+    { timeZone: "America/Jamaica", weekday: "short", month: "short", day: "numeric" });
+  const noCover = thursday && /(?:^|[.!?]\s+)no cover charge\./i.test(thursday.description || "");
+  const thursdayDetails = [thursday?.event_time, thursday?.venue_name, noCover ? "No cover" : null].filter(Boolean).join(" · ");
+  const thursdayLineup = thursday?.djs?.map(dj => dj.dj_name).filter(Boolean).join(" · ");
   const allUpcoming = events.filter(event => event.event_date >= today)
     .sort((a, b) => a.event_date.localeCompare(b.event_date));
   const confirmedUpcoming = allUpcoming.filter(event => !isWeeklyPlaceholder(event));
@@ -99,14 +122,6 @@ export default function Home() {
   const latestMixtapes = mixtapes.slice(0, 4);
   const latestArticles = articles.slice(0, 4);
   const heroSlides = [
-    ...(nextEvent && isDecember10(nextEvent) ? [{
-      key: "next-thursday", eyebrow: "Next Thursday · December 10",
-      title: nextEvent.title, body: nextEvent.description || "See event details.",
-      to: "/this-thursday", cta: "This Thursday",
-      image: nextEvent.flyer_url || "/brand/ilhh-logo.png",
-      meta: [formatEventDate(nextEvent), nextEvent.venue_name].filter(Boolean).join(" / "),
-      icon: Sparkles,
-    }] : []),
     ...holidayEvents.map((event) => ({
       key: `holiday-${event.id}`,
       eyebrow: isNewYearsEve(event) ? "New Year’s Eve · December 31" : "Christmas Eve · December 24",
@@ -175,39 +190,93 @@ export default function Home() {
       icon: FileText,
     },
   ];
-  const activeSlide = heroSlides[activeHero] || heroSlides[0];
+  const slideIndex = activeHero % heroSlides.length;
+  const activeSlide = heroSlides[slideIndex];
   const HeroIcon = activeSlide.icon;
 
   return (
     <div className="min-h-screen bg-black graffiti-texture">
       <Navigation />
 
-      {holidayEvents.length > 0 && (
-        <aside aria-label="Holiday nights" className="border-b border-amber-300/35 bg-[#181108] px-4 pb-3 pt-24 text-white">
-          <div className="mx-auto grid max-w-7xl gap-2 sm:grid-cols-2 sm:divide-x sm:divide-white/15">
-            {holidayEvents.some(event => !isNewYearsEve(event)) && (
-              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pr-2">
-                <div><p className="text-sm font-bold text-amber-200">Dec 24 · Christmas Eve</p>
-                  <p className="text-xs text-gray-200">Free entry · Limited room capacity</p></div>
-                <Link className="rounded border border-amber-200/50 px-2.5 py-2 text-xs font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200" to="/christmas-eve#admission">Table details</Link>
-              </div>
-            )}
-            {holidayEvents.some(isNewYearsEve) && (
-              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 sm:pl-4">
+      <section aria-labelledby="homepage-title" className="border-b-4 border-neon-red bg-gradient-to-br from-[#27090c] via-black to-black px-4 pb-5 pt-24 text-white sm:px-6">
+        <div className="mx-auto max-w-7xl">
+          <div className="grid items-center gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-8">
+            <div>
+              <p className="font-heading text-xs font-bold uppercase tracking-[.28em] text-neon-red">Kingston, Jamaica</p>
+              <h1 id="homepage-title" className="mt-1 font-display text-[clamp(2.65rem,9vw,6rem)] uppercase leading-[.95]">I Luv Hip Hop</h1>
+              <p className="mt-2 font-heading text-sm text-gray-300 sm:text-base">Hip hop lives here. Kingston sets the temperature.</p>
+            </div>
+            <div className="border border-white/25 bg-black/70 p-3.5 sm:p-5">
+              <p className="font-heading text-xs font-bold uppercase tracking-[.18em] text-red-300">
+                This Thursday <span aria-hidden="true">·</span> <time dateTime={thursdayDate}>{thursdayLabel}</time>
+              </p>
+              <h2 className="mt-1 font-heading text-xl font-bold leading-tight sm:text-2xl">
+                {thursday ? (thursdayLineup && !isHolidayEvent(thursday) ? thursdayLineup : thursday.title)
+                  : eventsLoading ? "I Luv Hip Hop Thursdays" : "This edition isn’t confirmed yet"}
+              </h2>
+              {thursdayDetails && <p className="mt-1 text-sm text-gray-200">{thursdayDetails}</p>}
+              <Link to="/this-thursday" className="press-button mt-3 inline-flex min-h-11 items-center justify-center gap-2">
+                See Thursday’s details <ArrowRight size={17} aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+
+          {today <= newYearsEve.date && (
+            <aside aria-label="Holiday nights" className="mt-4 grid gap-2 border-t border-amber-200/30 pt-3 sm:grid-cols-2 sm:gap-3">
+              {today <= christmasEve.date && (
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-amber-100/[.06] px-3 py-1">
+                  <div><p className="text-sm font-bold text-amber-200">Dec 24 · Christmas Eve</p>
+                    <p className="text-xs text-gray-200">Free entry · Limited room capacity</p></div>
+                  <Link className="inline-flex min-h-11 items-center text-xs font-bold text-white underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200" to="/christmas-eve#admission">Table details</Link>
+                </div>
+              )}
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-amber-100/[.06] px-3 py-1">
                 <div><p className="text-sm font-bold text-amber-200">Dec 31 · New Year’s Eve</p>
-                  <p className="text-xs text-gray-200">Limited free list · J$1,500 presold</p></div>
-                <div className="flex flex-wrap gap-1.5">
-                  <Link className="rounded border border-amber-200/50 px-2.5 py-2 text-xs font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200" to="/new-years-eve#guest-list">Check free RSVP</Link>
-                  <Link className="rounded bg-amber-200 px-2.5 py-2 text-xs font-bold text-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200" to="/new-years-eve#presold">Check presold</Link>
+                  <p className="text-xs text-gray-200">J$1,500 presold · J$2,000 gate</p></div>
+                <div className="flex flex-wrap gap-x-3">
+                  <Link className="inline-flex min-h-11 items-center text-xs font-bold text-white underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200" to="/new-years-eve#guest-list">Free RSVP info</Link>
+                  <Link className="inline-flex min-h-11 items-center text-xs font-bold text-white underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200" to="/new-years-eve#presold">Presold info</Link>
                 </div>
               </div>
-            )}
+            </aside>
+          )}
+        </div>
+      </section>
+
+      {/* Gallery Preview */}
+      {galleries.length > 0 && (
+        <section aria-label="Past editions" className="py-8 px-4 bg-gradient-to-b from-black to-neon-red/5">
+          <div className="max-w-7xl mx-auto">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-display text-4xl md:text-5xl neon-text-simple">
+                THURSDAYS IN PHOTOS
+              </h2>
+              <Link
+                to="/gallery"
+                className="px-6 py-3 neon-border bg-black text-white hover:bg-neon-red hover:text-black transition font-heading text-xs uppercase tracking-wider"
+              >
+                Browse all galleries
+              </Link>
+            </div>
+
+            <div className="grid gap-2 sm:grid-cols-3">
+              {galleries.map((gallery) => (
+                <Link key={gallery.id} to={`/gallery/${gallery.slug}`}
+                  className="block overflow-hidden border border-neon-red/30 bg-gradient-to-br from-neon-red/10 to-black p-3 text-white hover:border-neon-red">
+                  {gallery.cover
+                    ? <img src={gallery.cover} alt={gallery.coverCaption || ""} loading="lazy" className="mb-3 aspect-[4/3] w-full object-cover" />
+                    : <Camera aria-hidden="true" className="mb-3 h-6 w-6 text-neon-red" />}
+                  <h3 className="font-heading text-lg">{gallery.title || "Event photo album"}</h3>
+                  <p className="mt-2 text-sm text-gray-300">{gallery.coverCredit || gallery.partner_name} · Explore album</p>
+                </Link>
+              ))}
+            </div>
           </div>
-        </aside>
+        </section>
       )}
 
-      {/* Hero Section */}
-      <section className={`relative min-h-[92vh] overflow-hidden border-b-8 border-neon-red ${holidayEvents.length ? "pt-0" : "pt-20"}`}>
+      {/* Culture and storefront features */}
+      <section className="relative min-h-[70vh] overflow-hidden border-b-8 border-neon-red">
         <div className="absolute inset-0 z-0">
           <img
             src={activeSlide.image}
@@ -218,7 +287,7 @@ export default function Home() {
         <div className="absolute inset-0 bg-gradient-to-r from-black via-black/90 to-black/55 z-0" />
         <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black to-transparent z-0" />
 
-        <div className="relative z-10 mx-auto grid min-h-[calc(92vh-5rem)] max-w-7xl items-center gap-10 px-4 py-10 lg:grid-cols-[1.05fr_0.95fr] sm:px-6 lg:px-8">
+        <div className="relative z-10 mx-auto grid min-h-[70vh] max-w-7xl items-center gap-10 px-4 py-10 lg:grid-cols-[1.05fr_0.95fr] sm:px-6 lg:px-8">
           <div className="relative">
             <p className="mb-5 font-heading text-sm font-bold uppercase tracking-[0.35em] text-gray-300">Kingston / Jamaica / Est. 2025</p>
             <div className="press-label mb-6 gap-3">
@@ -226,9 +295,9 @@ export default function Home() {
               <span>{activeSlide.eyebrow}</span>
             </div>
 
-            <h1 className="mb-6 max-w-4xl font-display text-5xl uppercase leading-[0.88] text-white sm:text-7xl md:text-8xl lg:text-9xl">
+            <h2 className="mb-6 max-w-4xl font-display text-5xl uppercase leading-[0.88] text-white sm:text-7xl md:text-8xl lg:text-9xl">
               {activeSlide.title}
-            </h1>
+            </h2>
 
             <p className="max-w-2xl border-l-4 border-neon-red pl-5 font-heading text-2xl font-bold uppercase leading-tight text-white md:text-3xl">
               Hip hop lives here. Kingston sets the temperature.
@@ -259,10 +328,10 @@ export default function Home() {
                   key={slide.key}
                   type="button"
                   onClick={() => setActiveHero(index)}
-                  className={`min-h-16 p-3 text-left transition ${index === activeHero ? "bg-neon-red text-black" : "bg-black text-white hover:bg-white hover:text-black"}`}
+                  className={`min-h-16 p-3 text-left transition ${index === slideIndex ? "bg-neon-red text-black" : "bg-black text-white hover:bg-white hover:text-black"}`}
                   aria-label={`Show ${slide.eyebrow}`}
                 >
-                  <slide.icon className={`mb-2 h-4 w-4 ${index === activeHero ? "text-black" : "text-neon-red"}`} />
+                  <slide.icon className={`mb-2 h-4 w-4 ${index === slideIndex ? "text-black" : "text-neon-red"}`} />
                   <span className="block font-heading text-xs uppercase leading-tight">{slide.eyebrow}</span>
                 </button>
               ))}
@@ -283,7 +352,7 @@ export default function Home() {
                 <div className="flex gap-2">
                   <button
                     type="button"
-                    onClick={() => setActiveHero((current) => (current - 1 + heroSlides.length) % heroSlides.length)}
+                    onClick={() => setActiveHero((current) => (current % heroSlides.length - 1 + heroSlides.length) % heroSlides.length)}
                     className="flex h-11 w-11 items-center justify-center border border-white/20 text-white hover:border-neon-red hover:text-neon-red transition"
                     aria-label="Previous hero slide"
                   >
@@ -337,7 +406,7 @@ export default function Home() {
               <Ticket className="w-10 h-10 text-neon-red mb-4" />
               <h2 className="font-display text-4xl text-white mb-4">I Luv Hip Hop Weekly</h2>
               <p className="text-gray-300 font-heading">
-                I Luv Hip Hop Weekly continues as the home base for dedicated hip hop nights, table reservations, and member access at Dulce Lounge, 22 Barbican Road.
+                See this week’s confirmed details and check which RSVP or table options are available.
               </p>
             </div>
             <div className="neon-border bg-black/80 p-8">
@@ -826,38 +895,6 @@ export default function Home() {
                     </h3>
                     <p className="text-neon-red font-heading">DJ {mixtape.dj_name}</p>
                   </div>
-                </Link>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Gallery Preview */}
-      {galleries.length > 0 && (
-        <section className="py-20 px-4 bg-gradient-to-b from-black to-neon-red/5">
-          <div className="max-w-7xl mx-auto">
-            <div className="flex items-center justify-between mb-12">
-              <h2 className="font-display text-5xl md:text-7xl neon-text-simple">
-                CAPTURED MOMENTS
-              </h2>
-              <Link
-                to="/gallery"
-                className="px-6 py-3 neon-border bg-black text-neon-red hover:bg-neon-red hover:text-black transition font-heading uppercase tracking-wider"
-              >
-                View Gallery
-              </Link>
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-3">
-              {galleries.map((gallery) => (
-                <Link key={gallery.id} to={`/gallery/${gallery.slug}`}
-                  className="block overflow-hidden border border-neon-red/30 bg-gradient-to-br from-neon-red/10 to-black p-5 text-white hover:border-neon-red">
-                  {gallery.cover
-                    ? <img src={gallery.cover} alt="" loading="lazy" className="mb-3 aspect-[4/3] w-full object-cover" />
-                    : <Camera aria-hidden="true" className="mb-3 h-6 w-6 text-neon-red" />}
-                  <h3 className="font-heading text-lg">{gallery.title || "Event photo album"}</h3>
-                  <p className="mt-2 text-sm text-gray-300">{gallery.partner_name} · Explore album</p>
                 </Link>
               ))}
             </div>

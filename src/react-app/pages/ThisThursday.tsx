@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { CalendarDays, Clock3, MapPin } from 'lucide-react';
 import Navigation from '@/react-app/components/Navigation';
 import Footer from '@/react-app/components/Footer';
+import ShareButtons from '@/react-app/components/ShareButtons';
 import type { EventWithDJs } from '@/shared/types';
 import { currentOrNextThursday, findThursdayEdition, configuredThursdayLinks } from '@/shared/thursday';
 import { isNewYearsEve, isHolidayEvent } from '@/shared/holiday-events';
@@ -42,6 +43,7 @@ export default function ThisThursday() {
           <p className="font-heading text-xs font-bold uppercase tracking-[.27em] text-neon-red">I Luv Hip Hop · Kingston</p>
           <h1 className="mt-3 font-display text-5xl uppercase sm:text-7xl">This Thursday</h1>
           <p className="mt-2 flex items-center gap-2 font-heading text-gray-100"><CalendarDays size={18} aria-hidden="true" />{formatEventDate(date)}</p>
+          <ShareButtons url="/this-thursday" title="This Thursday | I Luv Hip Hop" className="mt-4" />
         </div>
         <div className="mt-7 grid gap-7 md:grid-cols-[minmax(0,.85fr)_minmax(0,1.15fr)]">
           {event?.flyer_url && <img className="order-2 mx-auto w-full max-w-md rounded md:order-1 border border-white/10 object-contain" src={event.flyer_url} alt={`${event.title} event flyer`} />}
