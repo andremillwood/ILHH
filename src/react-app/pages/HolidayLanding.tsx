@@ -158,6 +158,7 @@ export default function HolidayLanding() {
                   <li key={dj.id} className="border-l-2 border-neon-red bg-white/[0.04] p-4">
                     <strong className="font-heading">{dj.dj_name}</strong>
                     {dj.dj_description && <p className="text-gray-300">{dj.dj_description}</p>}
+                    {dj.is_resident === 1 && <p className="text-gray-300">Resident DJ</p>}
                   </li>
                 ))}
               </ul>
