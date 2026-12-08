@@ -1,60 +1,18 @@
-const CACHE_NAME = 'ilhh-v1';
-const urlsToCache = [
-    '/',
-    '/index.html',
-    '/manifest.json',
-];
-
-// Install event - cache essential files
+// Do not keep a previous deployment's HTML or bundles in Cache Storage.
 self.addEventListener('install', (event) => {
-    event.waitUntil(
-        caches.open(CACHE_NAME)
-            .then((cache) => cache.addAll(urlsToCache))
-            .then(() => self.skipWaiting())
-    );
+  event.waitUntil(self.skipWaiting());
 });
 
-// Activate event - clean up old caches
 self.addEventListener('activate', (event) => {
-    event.waitUntil(
-        caches.keys().then((cacheNames) => {
-            return Promise.all(
-                cacheNames
-                    .filter((name) => name !== CACHE_NAME)
-                    .map((name) => caches.delete(name))
-            );
-        }).then(() => self.clients.claim())
-    );
+  event.waitUntil(caches.delete('ilhh-v1').then(() => self.clients.claim()));
 });
 
-// Fetch event - network first, fallback to cache
 self.addEventListener('fetch', (event) => {
-    // Skip non-GET requests
-    if (event.request.method !== 'GET') return;
-
-    // Skip API requests (always fetch from network)
-    if (event.request.url.includes('/api/')) return;
-
-    event.respondWith(
-        fetch(event.request)
-            .then((response) => {
-                // Clone the response for caching
-                const responseClone = response.clone();
-                caches.open(CACHE_NAME).then((cache) => {
-                    cache.put(event.request, responseClone);
-                });
-                return response;
-            })
-            .catch(() => {
-                // Network failed, try cache
-                return caches.match(event.request).then((response) => {
-                    if (response) return response;
-                    // If no cache match and it's a navigation, return index.html
-                    if (event.request.mode === 'navigate') {
-                        return caches.match('/index.html');
-                    }
-                    return new Response('Offline', { status: 503 });
-                });
-            })
-    );
+  const request = event.request;
+  if (request.method !== 'GET' || request.mode !== 'navigate') return;
+  if (new URL(request.url).origin !== self.location.origin) return;
+  event.respondWith(fetch(request).catch(() => new Response(
+    '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>I Luv Hip Hop</title><main><h1>I Luv Hip Hop</h1><p>You’re offline. Reconnect and reload this page to see event details.</p></main></html>',
+    { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } }
+  )));
 });
