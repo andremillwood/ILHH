@@ -57,6 +57,11 @@ export default function ThisThursday() {
                   <p className="flex items-center gap-2"><Clock3 aria-hidden="true" size={16} />{event.event_time || 'Doors to be announced'}</p>
                 </div>
                 {event.djs?.length > 0 && <p className="mt-4 text-gray-200">Lineup: {event.djs.map(dj => dj.dj_name).join(' · ')}</p>}
+                {event.djs?.filter(dj => dj.photo_url).map(dj => (
+                  <figure key={dj.id} className="mt-4 w-36 overflow-hidden rounded border border-white/25">
+                    <img src={dj.photo_url ?? undefined} alt={`${dj.dj_name}, DJ`} width={640} height={700} loading="lazy" className="block h-auto w-full" />
+                  </figure>
+                ))}
                 {holidayUrl ? <Link className="press-button mt-6 inline-flex" to={holidayUrl}>See holiday admission</Link> : (
                   <div className="mt-6 grid gap-3 sm:grid-cols-2" aria-label="Thursday RSVP and tables">
                     <div className="border border-white/25 p-4"><h3 className="font-heading text-xl">RSVP</h3>
