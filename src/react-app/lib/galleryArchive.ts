@@ -65,6 +65,12 @@ function isPicflowHost(host: string) {
   return /(?:^|\.)(?:picflow\.com|picflow\.app|picflow\.io)$/i.test(host);
 }
 
+export const ilhhRecapIndex = 'https://iluvhiphop.picflow.com/';
+export function isIlhhRecap(value: string | null | undefined) {
+  const href = publicUrl(value);
+  return Boolean(href && new URL(href).hostname === 'iluvhiphop.picflow.com');
+}
+
 /** Existing published image fields are the only image source. Partner albums on
  * Picflow are link-only: never derive, request or display their media here. */
 export function publishedImageUrl(gallery: GalleryRecord, candidate: string | null | undefined) {
@@ -84,8 +90,9 @@ export function publishedImageUrl(gallery: GalleryRecord, candidate: string | nu
 export function prepareAlbum(gallery: GalleryRecord) {
   const href = publicUrl(gallery.gallery_url);
   const url = href ? new URL(href) : null;
-  const partnerId = url?.hostname === "skkanme.picflow.com" ? url.pathname.match(/^\/([a-z\d_-]+)\/?$/i)?.[1] : "";
-  const slug = partnerId ? `skkan-${partnerId}` : `album-${gallery.id}`;
+  const source = url?.hostname === "skkanme.picflow.com" ? 'skkan' : isIlhhRecap(href) ? 'ilhh' : '';
+  const partnerId = source ? url?.pathname.match(/^\/([a-z\d_-]+)\/?$/i)?.[1] : "";
+  const slug = partnerId ? `${source}-${partnerId}` : `album-${gallery.id}`;
   const approved = getApprovedGalleryMedia(slug);
   const title = gallery.title?.trim() || gallery.events?.title?.trim() || gallery.partner_name;
   const date = galleryDate(gallery);
@@ -117,7 +124,7 @@ export function prepareAlbums(galleries: GalleryRecord[]) {
   return Array.from(new Map(galleries.filter(g => !g.status || g.status === "published").map(g => {
     const album = prepareAlbum(g);
     return [album.slug, album] as const;
-  }).reverse()).values()).sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title) || a.slug.localeCompare(b.slug));
+  }).reverse()).values()).sort((a, b) => b.date.localeCompare(a.date) || Number(isIlhhRecap(b.href)) - Number(isIlhhRecap(a.href)) || a.title.localeCompare(b.title) || a.slug.localeCompare(b.slug));
 }
 
 function searchText(value: string) {

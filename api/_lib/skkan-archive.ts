@@ -380,6 +380,18 @@ export const verifiedMatches = [
   ]
 ] as const;
 
+// Public I Luv Hip Hop recap index: exact album/date pairs, no mirrored photos.
+export const ownedRecaps = [
+    [141, 41, '2026-10-22', 'Oct 22nd, 2026', '6aDGingbr8m57fWW', 74],
+    [142, 42, '2026-10-29', 'Oct 29th, 2026', 'gb6m3IgnGXHKkX92', 109],
+    [145, 45, '2026-11-19', 'Nov 19th, 2026', '7lACz8JgPmgRa1we', 43],
+    [146, 46, '2026-11-26', 'Nov 26th, 2026', '0Z1uwQwXKdN1hSox', 58],
+    [147, 47, '2026-12-03', 'Dec 3rd, 2026', 'DC3pcKkI08uid1zx', 53],
+] as const;
+export const archiveEventDates = [...new Set([
+    ...verifiedMatches.map(([, date]) => date), ...ownedRecaps.map(([, , date]) => date),
+])];
+
 type ArchiveEvent = {id: number; event_date: string; title: string; venue_name: string | null};
 type GalleryRecord = {gallery_url?: string | null; event_id?: number | null; created_at?: string | null};
 
@@ -389,7 +401,19 @@ function validEvent(event: ArchiveEvent) {
 
 export function publicArchive(galleries: GalleryRecord[], events: ArchiveEvent[], eventId?: number) {
     const existing = new Set(galleries.map(g => g.gallery_url?.replace(/\/$/, '')));
-    const filtered = eventId ? galleries.filter(g => g.event_id === eventId) : galleries;
+    const recaps = ownedRecaps.map(([order, id, date, label, slug, count]) => {
+        const url = `https://iluvhiphop.picflow.com/${slug}`;
+        const dated = events.filter(event => event.event_date === date && /^(?:ilhh\b|i (luv|love) hip[ -]?hop)/i.test(event.title));
+        const related = dated.length === 1 && dated[0].id === id ? dated[0] : null;
+        const existingRecord = galleries.find(g => g.gallery_url?.replace(/\/$/, '') === url);
+        return { id: -order, ...existingRecord, title: `I Luv Hip Hop Thursdays · ${label}`,
+            gallery_url: url, partner_name: 'I Luv Hip Hop', source_label: 'I Luv Hip Hop on Picflow',
+            description: `${count} items in the public recap.`,
+            allow_download: false, event_id: related?.id ?? null, events: related,
+        };
+    }).reverse();
+    const recapUrls = new Set(recaps.map(g => g.gallery_url));
+    const filtered = galleries.filter(g => !recapUrls.has(g.gallery_url?.replace(/\/$/, '') ?? '') && (!eventId || g.event_id === eventId));
     const additions = albums.flatMap(([order, title, url]) => {
         if (existing.has(url)) return [];
         const match = verifiedMatches.find(([, , knownUrl]) => knownUrl === url);
@@ -398,9 +422,9 @@ export function publicArchive(galleries: GalleryRecord[], events: ArchiveEvent[]
         if (eventId && related?.id !== eventId) return [];
         return [{
             id: -order, title, gallery_url: url, partner_name: 'Skkan Media Entertainment',
-            description: 'Official photography partner album', source_label: 'SkkanMe on Picflow',
+            description: 'Historical SkkanMe photography archive', source_label: 'SkkanMe on Picflow',
             allow_download: false, event_gallery_images: [], event_id: related?.id ?? null, events: related,
         }];
     }).reverse();
-    return [...filtered, ...additions];
+    return [...recaps.filter(g => !eventId || g.event_id === eventId), ...filtered, ...additions];
 }
