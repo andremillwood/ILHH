@@ -7,7 +7,7 @@ import ShareButtons from "@/react-app/components/ShareButtons";
 import EngagementBar from "@/react-app/components/EngagementBar";
 import type { EventWithDJs } from "@/shared/types";
 import HolidayAdmission from "@/react-app/components/HolidayAdmission";
-import { christmasEveLineup, isDecember10, isHolidayEvent, isNewYearsEve } from "@/shared/holiday-events";
+import { christmasEveLineup, december17, isDecember10, isHolidayEvent, isNewYearsEve } from "@/shared/holiday-events";
 import { formatEventDate, isDesignatedRsvpEvent, isWeeklyPlaceholder, jamaicaDateKey, slugify } from "@/react-app/lib/platform";
 
 interface EventGallery {
@@ -87,6 +87,7 @@ export default function EventDetail() {
   const placeholder = isWeeklyPlaceholder(event);
   const holiday = isHolidayEvent(event) && !placeholder;
   const dec10 = isDecember10(event) && !placeholder;
+  const dec17 = event.id === december17.id && event.event_date === december17.date && !placeholder;
   const lineup = holiday && !isNewYearsEve(event) && !event.djs.length ? christmasEveLineup : event.djs;
   const designated = !placeholder && !holiday && !dec10 && isDesignatedRsvpEvent(event) && event.event_date >= jamaicaDateKey();
 
@@ -105,11 +106,11 @@ export default function EventDetail() {
         <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/85 to-black" />
         <div className="relative z-10 max-w-7xl mx-auto grid lg:grid-cols-[0.85fr_1.15fr] gap-10 items-center">
           <div className="neon-border bg-black/80 overflow-hidden">
-            <div className={(dec10 || (holiday && !isNewYearsEve(event))) ? "aspect-[9/16]" : "aspect-[4/5]"}>
+            <div className={(dec10 || dec17 || (holiday && !isNewYearsEve(event))) ? "aspect-[9/16]" : "aspect-[4/5]"}>
               <img
                 src={event.flyer_url || "/brand/ilhh-logo.png"}
                 alt={event.flyer_url ? event.title : "I Luv Hip Hop logo"}
-                className={holiday || dec10 ? "w-full h-full object-contain" : "w-full h-full object-cover"}
+                className={holiday || dec10 || dec17 ? "w-full h-full object-contain" : "w-full h-full object-cover"}
               />
             </div>
           </div>
@@ -117,7 +118,7 @@ export default function EventDetail() {
           <div>
             <span className="inline-flex items-center px-4 py-2 bg-neon-red text-black font-heading uppercase tracking-wider text-sm mb-5">
               <Ticket className="w-4 h-4 mr-2" />
-              {placeholder ? "Details to be announced" : holiday ? "Holiday edition" : dec10 ? "Thursday edition" : designated ? "Designated RSVP Event" : "Promoted Hip Hop Event"}
+              {placeholder ? "Details to be announced" : holiday ? "Holiday edition" : dec10 || dec17 ? "Thursday edition" : designated ? "Designated RSVP Event" : "Promoted Hip Hop Event"}
             </span>
             <h1 className="font-display text-6xl md:text-9xl neon-text-simple mb-4">
               {event.title}

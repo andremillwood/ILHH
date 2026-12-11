@@ -34,8 +34,9 @@ export function withHolidayEditorial<T extends EventRow & { djs?: ReadonlyArray<
         return {
             ...event,
             title: 'I Luv Hip Hop Thursdays with Troy Finzi',
-            description: 'Troy Finzi is the featured DJ at I Luv Hip Hop Thursdays at Dulcé Lounge.',
+            description: 'Troy Finzi is the featured DJ at Dulcé Lounge. No cover charge. The flyer lists a J$500 mixed drink and 2-for-1 rum specials for this edition.',
             sub_theme: null,
+            flyer_url: '/flyers/ilhh-dec17-2026.webp',
             djs: [
                 { id: -4901, dj_name: 'Troy Finzi', dj_description: 'Featured DJ', is_resident: 0, photo_url: '/djs/troy-finzi-dec17-2026.webp' },
                 ...(event.djs ?? []).filter(({ dj_name }) => !/^(?:dj\s+)?troy\s+finzi$/i.test(dj_name.trim())),
