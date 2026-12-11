@@ -13,7 +13,8 @@ import { christmasEve, isDecember10, isHolidayEvent, isNewYearsEve, newYearsEve 
 import { currentOrNextThursday, findThursdayEdition } from "@/shared/thursday";
 import { isDesignatedRsvpEvent, isWeeklyPlaceholder, jamaicaDateKey } from "@/react-app/lib/platform";
 import { normalizeImageUrl } from "@/react-app/lib/imageUrls";
-import { prepareAlbums, type Album, type GalleryRecord } from "@/react-app/lib/galleryArchive";
+import { galleryDateLabel, isIlhhRecap, prepareAlbums, type Album, type GalleryRecord } from "@/react-app/lib/galleryArchive";
+import { socialLinks } from "@/react-app/lib/socialLinks";
 
 const memberStudioActions = [
   { to: "/home", label: "Home", text: "Feed, saved items, creator stats, submissions, and claims.", icon: LayoutDashboard },
@@ -57,7 +58,7 @@ export default function Home() {
   const [today, setToday] = useState(jamaicaDateKey);
   const thursdayDate = currentOrNextThursday(new Date(`${today}T12:00:00-05:00`));
   const [mixtapes, setMixtapes] = useState<Mixtape[]>([]);
-  const [galleries, setGalleries] = useState<Album[]>([]);
+  const [latestRecap, setLatestRecap] = useState<Album | null>(null);
   const [articles, setArticles] = useState<Article[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeHero, setActiveHero] = useState(0);
@@ -86,10 +87,7 @@ export default function Home() {
     ])
       .then(([mixtapesData, galleriesData, articlesData]) => {
         setMixtapes(mixtapesData.slice(0, 3));
-        setGalleries(prepareAlbums(galleriesData).filter(gallery => {
-          try { const url = new URL(gallery.gallery_url || ""); return url.protocol === "https:" && url.hostname === "skkanme.picflow.com"; }
-          catch { return false; }
-        }).sort((a, b) => Number(Boolean(b.cover)) - Number(Boolean(a.cover))).slice(0, 3));
+        setLatestRecap(prepareAlbums(galleriesData).find(album => isIlhhRecap(album.href)) ?? null);
         setArticles(articlesData.slice(0, 3));
         setLoading(false);
       })
@@ -111,6 +109,9 @@ export default function Home() {
   const upcomingEvents = allUpcoming.slice(0, 6);
   const holidayEvents = confirmedUpcoming.filter(isHolidayEvent);
   const nextEvent = confirmedUpcoming[0];
+  const flyerEvent = thursday || confirmedUpcoming.find(event => !isHolidayEvent(event)) || null;
+  const holidayAnnouncement = holidayEvents.find(isNewYearsEve) || holidayEvents[0];
+
   const otherEvent = confirmedUpcoming.find(event => event.id !== nextEvent?.id);
   const featuredProduct = merchProducts[0];
   const newProducts = merchProducts.slice(0, 4);
@@ -243,37 +244,43 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Gallery Preview */}
-      {galleries.length > 0 && (
-        <section aria-label="Past editions" className="py-8 px-4 bg-gradient-to-b from-black to-neon-red/5">
-          <div className="max-w-7xl mx-auto">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-display text-4xl md:text-5xl neon-text-simple">
-                THURSDAYS IN PHOTOS
-              </h2>
-              <Link
-                to="/gallery"
-                className="px-6 py-3 neon-border bg-black text-white hover:bg-neon-red hover:text-black transition font-heading text-xs uppercase tracking-wider"
-              >
-                Browse all galleries
-              </Link>
+      <section aria-labelledby="instagram-highlights" className="bg-gradient-to-b from-black to-neon-red/5 px-4 py-8">
+        <div className="mx-auto max-w-7xl">
+          <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="font-heading text-xs font-bold uppercase tracking-[.2em] text-red-300">I Luv Hip Hop updates</p>
+              <h2 id="instagram-highlights" className="font-display text-4xl text-white md:text-5xl">From Instagram</h2>
             </div>
-
-            <div className="grid gap-2 sm:grid-cols-3">
-              {galleries.map((gallery) => (
-                <Link key={gallery.id} to={`/gallery/${gallery.slug}`}
-                  className="block overflow-hidden border border-neon-red/30 bg-gradient-to-br from-neon-red/10 to-black p-3 text-white hover:border-neon-red">
-                  {gallery.cover
-                    ? <img src={gallery.cover} alt={gallery.coverCaption || ""} loading="lazy" className="mb-3 aspect-[4/3] w-full object-cover" />
-                    : <Camera aria-hidden="true" className="mb-3 h-6 w-6 text-neon-red" />}
-                  <h3 className="font-heading text-lg">{gallery.title || "Event photo album"}</h3>
-                  <p className="mt-2 text-sm text-gray-300">{gallery.coverCredit || gallery.partner_name} · Explore album</p>
-                </Link>
-              ))}
-            </div>
+            <a href={socialLinks.instagram.url} target="_blank" rel="noopener noreferrer"
+              className="press-button-secondary inline-flex">{socialLinks.instagram.handle}</a>
+          </header>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Link to="/this-thursday" className="block border border-white/25 bg-black p-4 text-white hover:border-neon-red">
+              {flyerEvent?.flyer_url && !isHolidayEvent(flyerEvent)
+                ? <img src={flyerEvent.flyer_url} alt={`${flyerEvent.title} flyer`} loading="lazy" className="mb-4 aspect-[16/10] w-full bg-white/5 object-contain" />
+                : <Calendar aria-hidden="true" className="mb-4 h-6 w-6 text-neon-red" />}
+              <p className="text-xs font-bold uppercase tracking-wider text-red-300">Weekly flyer</p>
+              <h3 className="mt-1 font-heading text-xl">{flyerEvent?.title || "This Thursday"}</h3>
+              <p className="mt-2 text-sm text-gray-300">See the lineup, doors and booking details.</p>
+            </Link>
+            <Link to={latestRecap ? `/gallery/${latestRecap.slug}` : "/gallery"} className="block border border-white/25 bg-black p-4 text-white hover:border-neon-red">
+              {latestRecap?.cover
+                ? <img src={latestRecap.cover} alt={latestRecap.coverCaption || ""} loading="lazy" className="mb-4 aspect-[16/10] w-full object-cover" />
+                : <Camera aria-hidden="true" className="mb-4 h-6 w-6 text-neon-red" />}
+              <p className="text-xs font-bold uppercase tracking-wider text-red-300">Photo recap</p>
+              <h3 className="mt-1 font-heading text-xl">{latestRecap ? galleryDateLabel(latestRecap.date) : "Thursdays in photos"}</h3>
+              <p className="mt-2 text-sm text-gray-300">Find your night and open the full album.</p>
+            </Link>
+            <Link to={holidayAnnouncement ? isNewYearsEve(holidayAnnouncement) ? "/new-years-eve" : "/christmas-eve" : "/events"}
+              className="block border border-white/25 bg-black p-4 text-white hover:border-neon-red">
+              <Sparkles aria-hidden="true" className="mb-4 h-6 w-6 text-neon-red" />
+              <p className="text-xs font-bold uppercase tracking-wider text-red-300">Announcement</p>
+              <h3 className="mt-1 font-heading text-xl">{holidayAnnouncement ? isNewYearsEve(holidayAnnouncement) ? "NYE: Great Gatsby Masquerade" : "Christmas Eve Costume Party" : "What’s coming up"}</h3>
+              <p className="mt-2 text-sm text-gray-300">See event details and current admission information.</p>
+            </Link>
           </div>
-        </section>
-      )}
+        </div>
+      </section>
 
       {/* Culture and storefront features */}
       <section className="relative min-h-[70vh] overflow-hidden border-b-8 border-neon-red">

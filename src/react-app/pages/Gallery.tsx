@@ -4,7 +4,7 @@ import { Link, useParams, useSearchParams } from "react-router";
 import Navigation from "@/react-app/components/Navigation";
 import Footer from "@/react-app/components/Footer";
 import {
-  type Album, type GalleryRecord, galleryDateLabel, galleryMonths, matchesAlbum, prepareAlbums,
+  type Album, type GalleryRecord, galleryDateLabel, galleryMonths, ilhhRecapIndex, isIlhhRecap, matchesAlbum, prepareAlbums,
 } from "@/react-app/lib/galleryArchive";
 
 const pageSize = 12;
@@ -21,7 +21,7 @@ function AlbumCover({ album, eager = false }: { album: Album; eager?: boolean })
       </figure>
     );
   }
-  const partnerLabel = album.href ? "Photos hosted by the partner" : "No cover available";
+  const partnerLabel = isIlhhRecap(album.href) ? "I Luv Hip Hop on Picflow" : album.href ? "Photos hosted off-site" : "No cover available";
   return (
     <div className="relative flex min-h-32 flex-col justify-between gap-5 overflow-hidden bg-[#171311] p-4 sm:p-5">
       <div className="flex items-start justify-between gap-3">
@@ -65,7 +65,7 @@ function AlbumDetail({ album, backTo }: { album: Album; backTo: string }) {
             {galleryDateLabel(album.date)}{album.events?.venue_name ? ` · ${album.events.venue_name}` : ""}
           </p>
           <h1 className="break-words font-display text-5xl uppercase leading-none text-white md:text-7xl">{album.title}</h1>
-          <p className="mt-4 text-sm text-gray-200">Photos by {album.partner_name}</p>
+          <p className="mt-4 text-sm text-gray-200">{isIlhhRecap(album.href) ? "Album hosted by I Luv Hip Hop" : `Photos by ${album.partner_name}`}</p>
           {album.description && <p className="mt-2 text-sm text-gray-400">{album.description}</p>}
           {album.href && <div className="mt-5"><PartnerLink album={album} /></div>}
         </div>
@@ -169,8 +169,11 @@ export default function Gallery() {
                 <span className="press-label mb-4">Kingston nightlife archive</span>
                 <h1 className="font-display text-5xl uppercase leading-[0.96] text-white sm:text-7xl xl:text-9xl">Seen in the dance</h1>
                 <p className="mt-3 max-w-2xl text-base leading-relaxed text-gray-300">
-                  Find the night you were there. Browse I Luv Hip Hop albums by date and open the full sets on the photographer’s site.
+                  Find the night you were there. New recaps are on I Luv Hip Hop’s Picflow. Older SkkanMe albums remain in the archive.
                 </p>
+                <a href={ilhhRecapIndex} target="_blank" rel="noopener noreferrer" className="press-button-secondary mt-4 inline-flex items-center gap-2">
+                  Open I Luv Hip Hop on Picflow <ExternalLink aria-hidden="true" className="h-4 w-4" />
+                </a>
               </header>
             )}
             {error ? (
