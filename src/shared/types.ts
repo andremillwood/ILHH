@@ -21,6 +21,7 @@ export const DJSchema = z.object({
   id: z.number(),
   dj_name: z.string(),
   dj_description: z.string().nullable(),
+  photo_url: z.string().nullable().optional(),
   is_resident: z.number(),
 });
 

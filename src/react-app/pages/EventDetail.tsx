@@ -218,7 +218,9 @@ export default function EventDetail() {
               {lineup.length === 0 && <p className="text-gray-300">Lineup to be announced.</p>}
               {lineup.map((dj) => (
                 <Link key={dj.id} to={`/profiles/${slugify(dj.dj_name)}`} className="border-l-2 border-neon-red pl-5 py-2 hover:bg-white/5 transition">
-                  <Mic2 className="w-6 h-6 text-neon-red mb-2" />
+                  {'photo_url' in dj && typeof dj.photo_url === 'string' && dj.photo_url ? (
+                    <img src={dj.photo_url} alt={`${dj.dj_name}, DJ`} width={640} height={700} loading="lazy" className="mb-3 h-auto w-32 rounded" />
+                  ) : <Mic2 className="w-6 h-6 text-neon-red mb-2" />}
                   <h3 className="font-heading text-2xl text-white">{dj.dj_name}</h3>
                   {dj.dj_description && <p className="text-gray-400 font-heading">{dj.dj_description}</p>}
                   {dj.is_resident === 1 && <p className="text-neon-red font-heading text-xs uppercase mt-2">Resident DJ</p>}
