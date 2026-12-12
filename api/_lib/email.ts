@@ -20,6 +20,8 @@ type SendEmailInput = {
     footerNote?: string;
     replyTo?: string;
     from?: string;
+    idempotencyKey?: string;
+    signal?: AbortSignal;
 };
 
 const brand = {
@@ -167,9 +169,11 @@ export async function sendBrandedEmail(input: SendEmailInput) {
 
     const response = await fetch('https://api.resend.com/emails', {
         method: 'POST',
+        signal: input.signal,
         headers: {
             Authorization: `Bearer ${apiKey}`,
             'Content-Type': 'application/json',
+            ...(input.idempotencyKey ? { 'Idempotency-Key': input.idempotencyKey } : {}),
         },
         body: JSON.stringify({
             from: input.from || emailSenders.default,

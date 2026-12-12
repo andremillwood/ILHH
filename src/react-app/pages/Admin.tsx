@@ -137,6 +137,55 @@ interface SupportRequest {
   created_at: string;
 }
 
+function NyeGuestList({ authHeader }: { authHeader: string }) {
+  const [state, setState] = useState<{ reservations: Array<{ id: string; name: string; created_at: string }>; total: number } | null>(null);
+  const [error, setError] = useState(false);
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    const abort = new AbortController();
+    setState(null);
+    setError(false);
+    fetch("/api/admin?resource=nye_reservations", {
+      headers: { Authorization: authHeader }, signal: abort.signal, cache: "no-store",
+    }).then((res) => {
+      if (!res.ok) throw new Error("Guest list unavailable");
+      return res.json();
+    }).then((data) => {
+      if (!abort.signal.aborted && Array.isArray(data.reservations)) setState(data);
+    }).catch(() => { if (!abort.signal.aborted) setError(true); });
+    return () => abort.abort();
+  }, [authHeader, version]);
+
+  return (
+    <section aria-labelledby="nye-guest-list-heading" className="mb-8 border border-amber-300/40 bg-black/50 p-4 sm:p-5">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 id="nye-guest-list-heading" className="font-heading text-2xl text-amber-200">NYE Guest List</h3>
+          <p className="text-sm text-gray-300">Dec 31 · J$2,000 at the gate · Confirmed reservations, not payments.</p>
+        </div>
+        <button type="button" onClick={() => setVersion(v => v + 1)} className="press-button-secondary">Refresh list</button>
+      </div>
+      {error ? <p role="alert">Couldn’t load the NYE guest list. Try refreshing.</p>
+        : !state ? <p role="status">Loading NYE reservations…</p>
+        : <>
+          <p className="mb-3 text-sm text-gray-300">{state.total} confirmed {state.total === 1 ? "reservation" : "reservations"}</p>
+          {state.reservations.length === 0 ? <p>No NYE reservations yet.</p> : (
+            <ul className="divide-y divide-white/15">
+              {state.reservations.map(({ id, name, created_at }) => (
+                <li key={id} className="grid gap-1 py-3 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]">
+                  <span className="break-words font-bold text-white">{name}</span>
+                  <code className="break-all text-gray-200" title="Confirmation code">{id}</code>
+                  <time dateTime={created_at} className="text-gray-400">{new Date(created_at).toLocaleString("en-JM", { timeZone: "America/Jamaica" })}</time>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>}
+    </section>
+  );
+}
+
 interface AdminRsvp {
   id: number;
   event_id: number;
@@ -852,6 +901,8 @@ export default function Admin() {
             {activeTab === "rsvps" && (
               <div>
                 <h2 className="font-display text-4xl text-white mb-8">RSVP Submissions</h2>
+                {authHeader && <NyeGuestList authHeader={authHeader} />}
+                <h3 className="mb-4 font-heading text-xl text-white">Other event RSVPs</h3>
                 <div className="space-y-4">
                   {rsvps.map(rsvp => (
                     <div key={rsvp.id} className="border border-white/10 bg-black/40 p-4">
