@@ -17,17 +17,29 @@ async function notifyNyeAdmins(supabase: SupabaseClient, code: string) {
     if (process.env.VERCEL_ENV !== 'production') return;
     try {
         // Resend deduplicates keys for 24h. Only recent confirmations can trigger an alert.
-        const { data, error } = await supabase.from('event_guest_list_entries').select('created_at')
+        const { data, error } = await supabase.from('event_guest_list_entries').select('name,created_at')
             .eq('event_id', newYearsEve.id).eq('id', code).abortSignal(AbortSignal.timeout(1800)).maybeSingle();
         if (error) throw error;
         const age = Date.now() - Date.parse(data?.created_at || '');
         if (!Number.isFinite(age) || age < -60000 || age > 30 * 60 * 1000) return;
+        // Names are user input. Keep them out of headers and notification previews.
+        const guestName = typeof data?.name === 'string'
+            ? data.name.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ').trim()
+            : '';
+        if (!guestName) return;
+        const reservedAt = new Intl.DateTimeFormat('en-JM', {
+            dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Jamaica',
+        }).format(new Date(data.created_at));
         await sendBrandedEmail({
             to: SUPERADMIN_EMAILS, from: emailSenders.ops,
             subject: 'New NYE reservation | I Luv Hip Hop',
             preview: 'One new confirmed reservation for Dec 31.',
             title: 'New NYE reservation',
             intro: 'One spot was reserved for the Great Gatsby Masquerade on December 31. Admission is J$2,000 at the gate; no payment has been collected online.',
+            sections: [{
+                title: 'Reservation details',
+                rows: [['Guest name', guestName], ['Reserved at (Jamaica time)', reservedAt]],
+            }],
             action: { label: 'Open website admin (RSVPs tab)', url: 'https://ilovehiphopja.com/admin' },
             idempotencyKey: `ilhh-nye-admin-rsvp/${createHash('sha256').update(code).digest('hex')}`, signal: AbortSignal.timeout(2600),
         });
