@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { publicArchive, verifiedMatches } from './_lib/skkan-archive.js';
+import { archiveEventDates, publicArchive } from './_lib/skkan-archive.js';
 
 
 const baseGallerySelect = '*, events(id, title, event_date, venue_name)';
@@ -53,7 +53,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // Confirm dates and unique matches against live public events. An unavailable
         // event lookup does not prevent browsing the partner links.
         const matches = await supabase.from('events').select('id,event_date,title,venue_name')
-            .in('event_date', verifiedMatches.map(([, date]) => date));
+            .in('event_date', archiveEventDates);
         return res.status(200).json(publicArchive(error ? [] : galleries || [], matches.data || [], eventId));
     } catch (error: any) {
         console.error('Error in galleries handler:', error);
