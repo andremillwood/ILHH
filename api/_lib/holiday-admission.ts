@@ -1,14 +1,41 @@
+import { createHash } from 'node:crypto';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { newYearsEve } from '../../src/shared/holiday-events.js';
 import { enforceRateLimit } from './rate-limit.js';
+import { emailSenders, sendBrandedEmail } from './email.js';
+import { SUPERADMIN_EMAILS } from './admin-accounts.js';
 
 const RequestSchema = z.object({
     name: z.string().trim().min(2).max(100),
     email: z.string().trim().email().max(254),
     requestKey: z.string().uuid(),
 });
+
+async function notifyNyeAdmins(supabase: SupabaseClient, code: string) {
+    if (process.env.VERCEL_ENV !== 'production') return;
+    try {
+        // Resend deduplicates keys for 24h. Only recent confirmations can trigger an alert.
+        const { data, error } = await supabase.from('event_guest_list_entries').select('created_at')
+            .eq('event_id', newYearsEve.id).eq('id', code).abortSignal(AbortSignal.timeout(1800)).maybeSingle();
+        if (error) throw error;
+        const age = Date.now() - Date.parse(data?.created_at || '');
+        if (!Number.isFinite(age) || age < -60000 || age > 30 * 60 * 1000) return;
+        await sendBrandedEmail({
+            to: SUPERADMIN_EMAILS, from: emailSenders.ops,
+            subject: 'New NYE reservation | I Luv Hip Hop',
+            preview: 'One new confirmed reservation for Dec 31.',
+            title: 'New NYE reservation',
+            intro: 'One spot was reserved for the Great Gatsby Masquerade on December 31. Admission is J$2,000 at the gate; no payment has been collected online.',
+            action: { label: 'Open website admin (RSVPs tab)', url: 'https://ilovehiphopja.com/admin' },
+            idempotencyKey: `ilhh-nye-admin-rsvp/${createHash('sha256').update(code).digest('hex')}`, signal: AbortSignal.timeout(2600),
+        });
+    } catch {
+        // An alert failure must not invalidate a confirmed reservation.
+        console.warn('NYE admin alert unavailable');
+    }
+}
 
 export async function holidayAdmission(req: VercelRequest, res: VercelResponse, supabase: SupabaseClient) {
     res.setHeader('Cache-Control', 'no-store');
@@ -47,6 +74,7 @@ export async function holidayAdmission(req: VercelRequest, res: VercelResponse, 
         if (result?.outcome === 'full') return res.status(409).json({ state: 'full', error: 'The RSVP list is full.' });
         if (result?.outcome === 'unconfirmed') return res.status(409).json({ error: 'A new spot could not be confirmed. If you already have a confirmation, keep the original code.' });
         if (result?.outcome !== 'confirmed' || !result.confirmation_code) throw new Error('Unexpected guest-list result');
+        await notifyNyeAdmins(supabase, result.confirmation_code);
         return res.status(200).json({ confirmationCode: result.confirmation_code });
     } catch (error) {
         console.error('Holiday admission unavailable:', error instanceof Error ? error.message : 'Request failed');

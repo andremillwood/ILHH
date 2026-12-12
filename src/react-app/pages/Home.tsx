@@ -56,6 +56,25 @@ export default function Home() {
   const [events, setEvents] = useState<EventWithDJs[]>([]);
   const [eventsLoading, setEventsLoading] = useState(true);
   const [today, setToday] = useState(jamaicaDateKey);
+  const [nyeRsvpState, setNyeRsvpState] = useState<"open" | "full" | "closed" | null>(null);
+  useEffect(() => {
+    if (today > newYearsEve.date) return;
+    const abort = new AbortController();
+    const refresh = async () => {
+      try {
+        const response = await fetch("/api/rsvps?action=nye", { cache: "no-store", signal: abort.signal });
+        const data = response.ok ? await response.json() : null;
+        if (!abort.signal.aborted) {
+          setNyeRsvpState(data?.guestListState === "open" || data?.guestListState === "full" || data?.guestListState === "closed" ? data.guestListState : null);
+        }
+      } catch {
+        if (!abort.signal.aborted) setNyeRsvpState(null);
+      }
+    };
+    void refresh();
+    window.addEventListener("focus", refresh);
+    return () => { abort.abort(); window.removeEventListener("focus", refresh); };
+  }, [today]);
   const thursdayDate = currentOrNextThursday(new Date(`${today}T12:00:00-05:00`));
   const [mixtapes, setMixtapes] = useState<Mixtape[]>([]);
   const [latestRecap, setLatestRecap] = useState<Album | null>(null);
@@ -199,62 +218,93 @@ export default function Home() {
     <div className="min-h-screen bg-black graffiti-texture">
       <Navigation />
 
-      <section aria-labelledby="homepage-title" className="border-b-4 border-neon-red bg-gradient-to-br from-[#27090c] via-black to-black px-4 pb-5 pt-24 text-white sm:px-6">
+      <section aria-labelledby="homepage-title" className="relative isolate overflow-hidden border-b-4 border-neon-red bg-[#100708] px-4 pb-6 pt-24 text-white sm:px-8 sm:pt-28">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 -z-10 w-3/4 bg-gradient-to-l from-[#42101b] to-transparent" />
         <div className="mx-auto max-w-7xl">
-          <div className="grid items-center gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-8">
-            <div>
-              <p className="font-heading text-xs font-bold uppercase tracking-[.28em] text-neon-red">Kingston, Jamaica</p>
-              <h1 id="homepage-title" className="mt-1 font-display text-[clamp(2.65rem,9vw,6rem)] uppercase leading-[.95]">I Luv Hip Hop</h1>
-              <p className="mt-2 font-heading text-sm text-gray-300 sm:text-base">Hip hop lives here. Kingston sets the temperature.</p>
-            </div>
-            <div className="border border-white/25 bg-black/70 p-3.5 sm:p-5">
-              <p className="font-heading text-xs font-bold uppercase tracking-[.18em] text-red-300">
-                This Thursday <span aria-hidden="true">·</span> <time dateTime={thursdayDate}>{thursdayLabel}</time>
-              </p>
-              <h2 className="mt-1 font-heading text-xl font-bold leading-tight sm:text-2xl">
-                {thursday ? (thursdayLineup && !isHolidayEvent(thursday) ? thursdayLineup : thursday.title)
-                  : eventsLoading ? "I Luv Hip Hop Thursdays" : "This edition isn’t confirmed yet"}
-              </h2>
-              {thursdayDetails && <p className="mt-1 text-sm text-gray-200">{thursdayDetails}</p>}
-              <Link to="/this-thursday" className="press-button mt-3 inline-flex min-h-11 items-center justify-center gap-2">
-                See Thursday’s details <ArrowRight size={17} aria-hidden="true" />
+          {today <= newYearsEve.date && (
+            <aside aria-label="New Year’s Eve at Dulcé Lounge" className="mb-6 flex flex-wrap items-center justify-between gap-x-5 gap-y-3 border border-amber-300/60 bg-[#24170a] px-4 py-3 sm:mb-8 sm:px-5">
+              <div className="flex min-w-0 items-center gap-3">
+                <img src="/flyers/ilhh-nye-2026-mark.webp" alt="" width={40} height={40} decoding="async" className="h-10 w-10 shrink-0 rounded bg-white object-contain" />
+                <div>
+                  <p className="font-heading text-xs font-bold uppercase tracking-wider text-amber-200">Dec 31 <span aria-hidden="true">·</span> Dulcé Lounge</p>
+                  <p className="font-heading text-base font-bold leading-tight sm:text-lg">Great Gatsby Masquerade</p>
+                  <p className="mt-1 text-xs text-gray-200 sm:text-sm">
+                    J$2,000 at the gate <span aria-hidden="true">·</span> {nyeRsvpState === "full" ? "RSVP list full" : nyeRsvpState === "closed" ? "Online RSVPs closed" : "Limited RSVPs"}
+                  </p>
+                </div>
+              </div>
+              <Link to="/new-years-eve#guest-list"
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 bg-amber-300 px-4 py-2 text-sm font-extrabold text-black hover:bg-amber-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:w-auto">
+                {nyeRsvpState === "open" ? "Reserve your NYE spot" : "See NYE RSVP details"} <ArrowRight size={17} aria-hidden="true" />
               </Link>
+            </aside>
+          )}
+
+          <div className="grid items-end gap-y-7 pb-3 md:grid-cols-[minmax(0,1.15fr)_minmax(0,.85fr)] md:gap-x-12 lg:gap-x-16">
+            <div>
+              <p className="font-heading text-xs font-bold uppercase tracking-[.22em] text-red-300 sm:text-sm">Kingston, Jamaica <span aria-hidden="true">/</span> Thursday nights</p>
+              <h1 id="homepage-title" className="mb-4 mt-4 font-display text-[clamp(3.65rem,13vw,11rem)] uppercase leading-[.78] tracking-tight lg:mb-6">
+                <span className="block">I Luv</span>
+                <span className="block text-white">Hip Hop</span>
+              </h1>
+              <p className="max-w-[30rem] text-base leading-relaxed text-gray-200 sm:text-lg">
+                A Thursday night for hip hop in Kingston. Come for the DJs, then find the mixes, photos and people that keep the scene going.
+              </p>
+              <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm font-bold">
+                <Link to="/gallery" className="inline-flex min-h-11 items-center gap-2 underline underline-offset-4">
+                  <Camera size={16} aria-hidden="true" /> See the photos
+                </Link>
+                <Link to="/music" className="inline-flex min-h-11 items-center gap-2 underline underline-offset-4">
+                  <Headphones size={16} aria-hidden="true" /> Hear the mixes
+                </Link>
+              </div>
+            </div>
+            <div className="flex items-start gap-4 border-t border-white/30 pt-4 md:mb-1 md:gap-5 md:border-t-0 md:pt-0">
+              {thursday?.flyer_url && !isHolidayEvent(thursday) && (
+                <img
+                  src={thursday.flyer_url}
+                  alt={`${thursday.title} flyer`}
+                  width={144}
+                  height={256}
+                  decoding="async"
+                  className="w-[4.5rem] shrink-0 border border-white/20 object-contain sm:w-24 lg:w-32"
+                />
+              )}
+              <div className="min-w-0 self-center">
+                <p className="font-heading text-xs font-bold uppercase tracking-[.15em] text-red-300">
+                  This Thursday <span aria-hidden="true">·</span> <time dateTime={thursdayDate}>{thursdayLabel}</time>
+                </p>
+                <h2 className="mt-1 font-heading text-xl font-bold leading-tight sm:text-2xl">
+                  {thursday ? (thursdayLineup && !isHolidayEvent(thursday) ? thursdayLineup : thursday.title)
+                    : eventsLoading ? "I Luv Hip Hop Thursdays" : "This edition isn’t confirmed yet"}
+                </h2>
+                {thursdayDetails && <p className="mt-1 text-sm text-gray-200">{thursdayDetails}</p>}
+                <Link to="/this-thursday" className="press-button mt-3 inline-flex min-h-11 items-center justify-center gap-2">
+                  See Thursday’s details <ArrowRight size={17} aria-hidden="true" />
+                </Link>
+              </div>
             </div>
           </div>
 
-          {today <= newYearsEve.date && (
-            <aside aria-label="Holiday nights" className="mt-4 grid gap-2 border-t border-amber-200/30 pt-3 sm:grid-cols-2 sm:gap-3">
-              {today <= christmasEve.date && (
-                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-amber-100/[.06] px-3 py-1">
-                  <div><p className="text-sm font-bold text-amber-200">Dec 24 · Christmas Eve</p>
-                    <p className="text-xs text-gray-200">Free entry · Limited room capacity</p></div>
-                  <Link className="inline-flex min-h-11 items-center text-xs font-bold text-white underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200" to="/christmas-eve#admission">Table details</Link>
-                </div>
-              )}
-              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-amber-100/[.06] px-3 py-1">
-                <div className="flex items-center gap-2">
-                  <img src="/flyers/ilhh-nye-2026-mark.webp" alt="" width={32} height={32} decoding="async" className="h-8 w-8 shrink-0 rounded bg-white object-contain" />
-                  <div><p className="text-sm font-bold text-amber-200">Dec 31 · New Year’s Eve</p>
-                    <p className="text-xs text-gray-200">J$2,000 at the gate · Limited RSVP</p></div>
-                </div>
-                <div className="flex flex-wrap gap-x-3">
-                  <Link className="inline-flex min-h-11 items-center text-xs font-bold text-white underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200" to="/new-years-eve#guest-list">RSVP for NYE</Link>
-                </div>
-              </div>
+          {today <= christmasEve.date && (
+            <aside aria-label="Christmas Eve" className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-amber-200/30 pt-3">
+              <div><p className="text-sm font-bold text-amber-200">Dec 24 · Christmas Eve</p>
+                <p className="text-xs text-gray-200">Free entry · Limited room capacity</p></div>
+              <Link className="inline-flex min-h-11 items-center text-xs font-bold text-white underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200" to="/christmas-eve#admission">Table details</Link>
             </aside>
           )}
         </div>
       </section>
 
-      <section aria-labelledby="instagram-highlights" className="bg-gradient-to-b from-black to-neon-red/5 px-4 py-8">
+      <section aria-labelledby="ilhh-updates" className="bg-gradient-to-b from-black to-neon-red/5 px-4 py-8">
         <div className="mx-auto max-w-7xl">
           <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="font-heading text-xs font-bold uppercase tracking-[.2em] text-red-300">I Luv Hip Hop updates</p>
-              <h2 id="instagram-highlights" className="font-display text-4xl text-white md:text-5xl">From Instagram</h2>
+              <h2 id="ilhh-updates" className="font-display text-4xl text-white md:text-5xl">What’s new at I Luv Hip Hop</h2>
             </div>
             <a href={socialLinks.instagram.url} target="_blank" rel="noopener noreferrer"
-              className="press-button-secondary inline-flex">{socialLinks.instagram.handle}</a>
+              className="press-button-secondary inline-flex">Follow {socialLinks.instagram.handle} on Instagram</a>
           </header>
           <div className="grid gap-3 sm:grid-cols-3">
             <Link to="/this-thursday" className="block border border-white/25 bg-black p-4 text-white hover:border-neon-red">

@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { emailSenders, sendBrandedEmail, siteUrl } from './_lib/email.js';
 import { syncPrintfulOrderStatus, logOrderEvent } from './_lib/orders.js';
 import { syncPrintfulProducts } from './_lib/printful-sync.js';
+import { SUPERADMIN_EMAILS } from './_lib/admin-accounts.js';
+import { newYearsEve } from '../src/shared/holiday-events.js';
 
 const ADMIN_EMAILS = (process.env.ADMIN_NOTIFY_EMAILS || 'andremillwood@gmail.com,frankgriz@gmail.com,admin@ilovehiphopja.com')
     .split(',')
@@ -11,7 +13,6 @@ const ADMIN_EMAILS = (process.env.ADMIN_NOTIFY_EMAILS || 'andremillwood@gmail.co
     .filter(Boolean);
 
 const ADMIN_PERMISSION_KEYS = ['events', 'rsvps', 'galleries', 'mixtapes', 'members', 'orders', 'content', 'analytics', 'settings'] as const;
-const SUPERADMIN_EMAILS = ['andremillwood@gmail.com', 'frankgriz@gmail.com'];
 
 const EventSchema = z.object({
     title: z.string().min(1),
@@ -732,6 +733,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     await logOrderEvent(supabase, order.id, 'manual_order_update', 'Admin updated order status/tracking.', 'info', parseResult.data);
                     return res.status(200).json(order);
                 }
+            }
+
+            if (resource === 'nye_reservations') {
+                res.setHeader('Cache-Control', 'private, no-store');
+                if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
+                const { data, count, error } = await supabase.from('event_guest_list_entries')
+                    .select('id,name,created_at', { count: 'exact' })
+                    .eq('event_id', newYearsEve.id).order('created_at', { ascending: true }).limit(100);
+                if (error) throw error;
+                return res.status(200).json({ reservations: data || [], total: count ?? (data || []).length });
             }
 
             if (resource === 'rsvps') {
