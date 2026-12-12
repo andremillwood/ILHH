@@ -10,31 +10,20 @@ const RequestSchema = z.object({
     requestKey: z.string().uuid(),
 });
 
-function safeCheckoutUrl(value: string | null | undefined) {
-    if (!value) return null;
-    try {
-        const url = new URL(value);
-        // An operator-configured HTTPS ticket provider, not a browser-supplied redirect.
-        return url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
-    } catch {
-        return null;
-    }
-}
-
 export async function holidayAdmission(req: VercelRequest, res: VercelResponse, supabase: SupabaseClient) {
     res.setHeader('Cache-Control', 'no-store');
     if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
     try {
         const { data: event, error: eventError } = await supabase.from('events')
-            .select('id,event_date,title').eq('id', newYearsEve.id).maybeSingle();
+            .select('id,event_date').eq('id', newYearsEve.id).maybeSingle();
         if (eventError) throw eventError;
-        if (event?.event_date !== newYearsEve.date || event.title === 'ILHH Weekly') {
+        if (event?.event_date !== newYearsEve.date) {
             return req.method === 'GET' ? res.status(200).json({ guestListState: 'closed', checkoutUrl: null })
                 : res.status(409).json({ error: 'The guest list is closed.' });
         }
         if (req.method === 'GET') {
             const { data: setup, error } = await supabase
-                .from('event_admission_settings').select('*').eq('event_id', newYearsEve.id).maybeSingle();
+                .from('event_admission_settings').select('guest_list_enabled,guest_list_closes_at,guest_limit').eq('event_id', newYearsEve.id).maybeSingle();
             if (error) throw error;
             let guestListState: 'closed' | 'full' | 'open' = 'closed';
             if (setup?.guest_list_enabled && Date.parse(setup.guest_list_closes_at) > Date.now()) {
@@ -43,11 +32,7 @@ export async function holidayAdmission(req: VercelRequest, res: VercelResponse, 
                 if (countError || count == null) throw countError || new Error('Guest count unavailable');
                 guestListState = count >= setup.guest_limit ? 'full' : 'open';
             }
-            return res.status(200).json({
-                guestListState,
-                checkoutUrl: setup?.presold_enabled && Date.parse(setup.presold_closes_at) > Date.now()
-                    ? safeCheckoutUrl(setup.presold_checkout_url) : null,
-            });
+            return res.status(200).json({ guestListState, checkoutUrl: null });
         }
         const details = RequestSchema.safeParse(req.body);
         if (!details.success) return res.status(400).json({ error: 'Enter your name and a valid email address.' });

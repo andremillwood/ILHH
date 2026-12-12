@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { newYearsEve } from "@/shared/holiday-events";
 
 export default function HolidayAdmission() {
-  const [status, setStatus] = useState<{ guestListState: "open" | "full" | "closed"; checkoutUrl: string | null } | null>(null);
+  const [status, setStatus] = useState<"open" | "full" | "closed" | null>(null);
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState("");
   const requestKey = useRef<string | null>(null);
@@ -13,12 +13,9 @@ export default function HolidayAdmission() {
     fetch("/api/rsvps?action=nye", { cache: "no-store" })
       .then((res) => { if (!res.ok) throw new Error(); return res.json(); })
       .then(data => {
-        if (active) setStatus({
-          guestListState: data?.guestListState === "open" || data?.guestListState === "full" ? data.guestListState : "closed",
-          checkoutUrl: typeof data?.checkoutUrl === "string" && data.checkoutUrl.startsWith("https://") ? data.checkoutUrl : null,
-        });
+        if (active) setStatus(data?.guestListState === "open" || data?.guestListState === "full" ? data.guestListState : "closed");
       })
-      .catch(() => { if (active) setStatus({ guestListState: "closed", checkoutUrl: null }); });
+      .catch(() => { if (active) setStatus("closed"); });
     return () => { active = false; };
   }, []);
 
@@ -35,7 +32,7 @@ export default function HolidayAdmission() {
       });
       const data = await response.json();
       if (data?.state === "closed" || data?.state === "full") {
-        setStatus(prev => ({ guestListState: data.state, checkoutUrl: prev?.checkoutUrl ?? null }));
+        setStatus(data.state);
       }
       if (!response.ok || typeof data?.confirmationCode !== "string") throw new Error(data?.error || "Unable to join right now.");
       setCode(data.confirmationCode);
@@ -47,24 +44,16 @@ export default function HolidayAdmission() {
   }
 
   return (
-    <section aria-label="New Year’s Eve admission" className="mb-8 grid gap-4 sm:grid-cols-2">
-      <div id="presold" tabIndex={-1} className="scroll-mt-28 border border-white/30 bg-black/80 p-5">
-        <h2 className="font-heading text-xl text-white">Presold tickets</h2>
-        <p className="mt-2 text-white">J${newYearsEve.presold.toLocaleString("en-JM")} presold · J${newYearsEve.gate.toLocaleString("en-JM")} at the gate</p>
-        <p className="my-3 text-sm text-gray-300">Presold tickets are paid admission and are separate from the free RSVP list.</p>
-        {status?.checkoutUrl
-          ? <a className="press-button inline-block" href={status.checkoutUrl}>Buy presold tickets</a>
-          : <p className="text-sm text-gray-300">{status ? "Presold checkout is not open." : "Checking ticket availability…"}</p>}
-      </div>
+    <section aria-label="New Year’s Eve admission" className="mb-8">
       <div id="guest-list" tabIndex={-1} className="scroll-mt-28 border border-white/30 bg-black/80 p-5">
-        <h2 className="font-heading text-xl text-white">Limited RSVP guest list</h2>
-        <p className="my-3 text-sm text-gray-300">A confirmed RSVP spot grants free entry for one person. Spots are limited and separate from paid tickets.</p>
+        <h2 className="font-heading text-xl text-white">Reserve your spot</h2>
+        <p className="my-3 text-sm text-gray-300">One spot per confirmed RSVP. J${newYearsEve.gate.toLocaleString("en-JM")} per person, payable at the gate. No payment is taken online.</p>
         {code ? <div role="status" className="space-y-2 text-sm text-white">
-          <p className="font-heading">You’re on the list. Your confirmed spot includes free entry for one.</p>
+          <p className="font-heading">Your spot is reserved for one person. Pay J$2,000 at the gate.</p>
           <p>Save this confirmation code for the door:</p>
           <code className="block break-all">{code}</code>
         </div>
-          : status?.guestListState === "open" ? (
+          : status === "open" ? (
             <form className="space-y-3" onSubmit={submit}>
               <label className="block text-sm text-white">Name
                 <input required autoComplete="name" name="name" minLength={2} maxLength={100} className="mt-1 block w-full border border-white/30 bg-black p-2" />
@@ -73,9 +62,9 @@ export default function HolidayAdmission() {
                 <input required autoComplete="email" name="email" type="email" maxLength={254} className="mt-1 block w-full border border-white/30 bg-black p-2" />
               </label>
               {error && <p role="alert" className="text-sm text-amber-200">{error}</p>}
-              <button type="submit" disabled={busy} className="press-button">{busy ? "Submitting…" : "Request free RSVP"}</button>
+              <button type="submit" disabled={busy} className="press-button">{busy ? "Submitting…" : "Reserve my spot"}</button>
             </form>
-          ) : <p className="text-sm text-gray-300">{status?.guestListState === "full" ? "The RSVP list is full. This does not affect paid ticket availability." : status ? "The RSVP list is not open." : "Checking guest-list availability…"}</p>}
+          ) : <p className="text-sm text-gray-300">{status === "full" ? "The RSVP list is full." : status ? "The RSVP list is not open." : "Checking guest-list availability…"}</p>}
       </div>
     </section>
   );

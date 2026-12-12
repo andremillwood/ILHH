@@ -388,7 +388,7 @@ export default function Events() {
                               Event Details
                             </Link>
                             <p className="text-sm text-gray-500 font-heading">
-                              {isWeeklyPlaceholder(event) ? "Check back for confirmed details." : isNewYearsEve(event) ? "J$1,500 presold · J$2,000 at the gate" : (isHolidayEvent(event) || isDecember10(event)) ? "Free admission" : "Listed for discovery."}
+                              {isWeeklyPlaceholder(event) ? "Check back for confirmed details." : isNewYearsEve(event) ? "J$2,000 at the gate · Limited RSVP" : (isHolidayEvent(event) || isDecember10(event)) ? "Free admission" : "Listed for discovery."}
                             </p>
                           </div>
                         )}
