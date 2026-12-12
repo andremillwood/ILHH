@@ -199,26 +199,52 @@ export default function Home() {
     <div className="min-h-screen bg-black graffiti-texture">
       <Navigation />
 
-      <section aria-labelledby="homepage-title" className="border-b-4 border-neon-red bg-gradient-to-br from-[#27090c] via-black to-black px-4 pb-5 pt-24 text-white sm:px-6">
+      <section aria-labelledby="homepage-title" className="relative isolate overflow-hidden border-b-4 border-neon-red bg-[#100708] px-4 pb-6 pt-24 text-white sm:px-8 sm:pt-28">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 -z-10 w-3/4 bg-gradient-to-l from-[#42101b] to-transparent" />
         <div className="mx-auto max-w-7xl">
-          <div className="grid items-center gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-8">
+          <div className="grid items-end gap-y-7 pb-3 md:grid-cols-[minmax(0,1.15fr)_minmax(0,.85fr)] md:gap-x-12 lg:gap-x-16">
             <div>
-              <p className="font-heading text-xs font-bold uppercase tracking-[.28em] text-neon-red">Kingston, Jamaica</p>
-              <h1 id="homepage-title" className="mt-1 font-display text-[clamp(2.65rem,9vw,6rem)] uppercase leading-[.95]">I Luv Hip Hop</h1>
-              <p className="mt-2 font-heading text-sm text-gray-300 sm:text-base">Hip hop lives here. Kingston sets the temperature.</p>
-            </div>
-            <div className="border border-white/25 bg-black/70 p-3.5 sm:p-5">
-              <p className="font-heading text-xs font-bold uppercase tracking-[.18em] text-red-300">
-                This Thursday <span aria-hidden="true">·</span> <time dateTime={thursdayDate}>{thursdayLabel}</time>
+              <p className="font-heading text-xs font-bold uppercase tracking-[.22em] text-red-300 sm:text-sm">Kingston, Jamaica <span aria-hidden="true">/</span> Thursday nights</p>
+              <h1 id="homepage-title" className="mb-4 mt-4 font-display text-[clamp(3.65rem,13vw,11rem)] uppercase leading-[.78] tracking-tight lg:mb-6">
+                <span className="block">I Luv</span>
+                <span className="block text-white">Hip Hop</span>
+              </h1>
+              <p className="max-w-[30rem] text-base leading-relaxed text-gray-200 sm:text-lg">
+                A Thursday night for hip hop in Kingston. Come for the DJs, then find the mixes, photos and people that keep the scene going.
               </p>
-              <h2 className="mt-1 font-heading text-xl font-bold leading-tight sm:text-2xl">
-                {thursday ? (thursdayLineup && !isHolidayEvent(thursday) ? thursdayLineup : thursday.title)
-                  : eventsLoading ? "I Luv Hip Hop Thursdays" : "This edition isn’t confirmed yet"}
-              </h2>
-              {thursdayDetails && <p className="mt-1 text-sm text-gray-200">{thursdayDetails}</p>}
-              <Link to="/this-thursday" className="press-button mt-3 inline-flex min-h-11 items-center justify-center gap-2">
-                See Thursday’s details <ArrowRight size={17} aria-hidden="true" />
-              </Link>
+              <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm font-bold">
+                <Link to="/gallery" className="inline-flex min-h-11 items-center gap-2 underline underline-offset-4">
+                  <Camera size={16} aria-hidden="true" /> See the photos
+                </Link>
+                <Link to="/music" className="inline-flex min-h-11 items-center gap-2 underline underline-offset-4">
+                  <Headphones size={16} aria-hidden="true" /> Hear the mixes
+                </Link>
+              </div>
+            </div>
+            <div className="flex items-start gap-4 border-t border-white/30 pt-4 md:mb-1 md:gap-5 md:border-t-0 md:pt-0">
+              {thursday?.flyer_url && !isHolidayEvent(thursday) && (
+                <img
+                  src={thursday.flyer_url}
+                  alt={`${thursday.title} flyer`}
+                  width={144}
+                  height={256}
+                  decoding="async"
+                  className="w-[4.5rem] shrink-0 border border-white/20 object-contain sm:w-24 lg:w-32"
+                />
+              )}
+              <div className="min-w-0 self-center">
+                <p className="font-heading text-xs font-bold uppercase tracking-[.15em] text-red-300">
+                  This Thursday <span aria-hidden="true">·</span> <time dateTime={thursdayDate}>{thursdayLabel}</time>
+                </p>
+                <h2 className="mt-1 font-heading text-xl font-bold leading-tight sm:text-2xl">
+                  {thursday ? (thursdayLineup && !isHolidayEvent(thursday) ? thursdayLineup : thursday.title)
+                    : eventsLoading ? "I Luv Hip Hop Thursdays" : "This edition isn’t confirmed yet"}
+                </h2>
+                {thursdayDetails && <p className="mt-1 text-sm text-gray-200">{thursdayDetails}</p>}
+                <Link to="/this-thursday" className="press-button mt-3 inline-flex min-h-11 items-center justify-center gap-2">
+                  See Thursday’s details <ArrowRight size={17} aria-hidden="true" />
+                </Link>
+              </div>
             </div>
           </div>
 
@@ -246,15 +272,15 @@ export default function Home() {
         </div>
       </section>
 
-      <section aria-labelledby="instagram-highlights" className="bg-gradient-to-b from-black to-neon-red/5 px-4 py-8">
+      <section aria-labelledby="ilhh-updates" className="bg-gradient-to-b from-black to-neon-red/5 px-4 py-8">
         <div className="mx-auto max-w-7xl">
           <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="font-heading text-xs font-bold uppercase tracking-[.2em] text-red-300">I Luv Hip Hop updates</p>
-              <h2 id="instagram-highlights" className="font-display text-4xl text-white md:text-5xl">From Instagram</h2>
+              <h2 id="ilhh-updates" className="font-display text-4xl text-white md:text-5xl">What’s new at I Luv Hip Hop</h2>
             </div>
             <a href={socialLinks.instagram.url} target="_blank" rel="noopener noreferrer"
-              className="press-button-secondary inline-flex">{socialLinks.instagram.handle}</a>
+              className="press-button-secondary inline-flex">Follow {socialLinks.instagram.handle} on Instagram</a>
           </header>
           <div className="grid gap-3 sm:grid-cols-3">
             <Link to="/this-thursday" className="block border border-white/25 bg-black p-4 text-white hover:border-neon-red">
