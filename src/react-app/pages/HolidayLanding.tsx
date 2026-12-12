@@ -111,7 +111,7 @@ export default function HolidayLanding() {
               </dl>
               <div className="flex flex-wrap items-center gap-3">
                 {upcoming && <Link to={`${edition.path}#admission`} className="press-button inline-flex items-center gap-2">
-                  Admission details <ArrowRight size={17} aria-hidden="true" />
+                  {nye ? "RSVP for NYE" : "Admission details"} <ArrowRight size={17} aria-hidden="true" />
                 </Link>}
                 <Link to={`/events/${edition.id}`} className="press-button-secondary">Event listing</Link>
               </div>
@@ -131,16 +131,10 @@ export default function HolidayLanding() {
             <h2 id="admission-title" className="mb-5 font-display text-4xl uppercase md:text-6xl">Admission</h2>
             {!upcoming ? <p>This edition has passed. <Link to="/events" className="underline">See upcoming events</Link>.</p>
               : nye ? admissionReady ? <HolidayAdmission key={edition.id} /> : (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div id="presold" tabIndex={-1} className="scroll-mt-28 border border-white/30 p-5">
-                    <h3 className="font-heading text-xl">Presold tickets</h3>
-                    <p className="mt-2">J$1,500 presold · J$2,000 at the gate</p>
-                    <p className="mt-3 text-gray-300">Presold checkout is not open.</p>
-                  </div>
-                  <div id="guest-list" tabIndex={-1} className="scroll-mt-28 border border-white/30 p-5">
-                    <h3 className="font-heading text-xl">Limited RSVP guest list</h3>
-                    <p className="mt-2 text-gray-300">A confirmed RSVP includes free entry for one. The RSVP list is separate from paid tickets and is not open.</p>
-                  </div>
+                <div id="guest-list" tabIndex={-1} className="scroll-mt-28 border border-white/30 p-5">
+                  <h3 className="font-heading text-xl">Reserve your spot</h3>
+                  <p className="mt-2">J$2,000 per person, payable at the gate.</p>
+                  <p className="mt-2 text-gray-300">Limited reservations. The RSVP list is not open.</p>
                 </div>
               ) : (
                 <div className="border border-white/30 p-5">

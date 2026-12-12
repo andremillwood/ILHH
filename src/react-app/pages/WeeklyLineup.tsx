@@ -106,7 +106,7 @@ export default function WeeklyLineup() {
                         isIndependence ? "bg-emerald-500/20 border border-emerald-400 text-emerald-300" : "border border-neon-red/50 text-neon-red"
                       }`}>
                         <Ticket className="mr-2 h-3 w-3" />
-                        {isIndependence ? "FREE Entry in Full Black w/ RSVP • $500 RSVP • $1,000 Gate" : isNewYearsEve(event) && !isPlaceholder ? "J$1,500 presold · J$2,000 at the gate" : (dec10 || (holiday && !isPlaceholder)) ? "Free admission" : rsvpEligible ? "RSVP perks and table bookings" : "Details to be announced"}
+                        {isIndependence ? "FREE Entry in Full Black w/ RSVP • $500 RSVP • $1,000 Gate" : isNewYearsEve(event) && !isPlaceholder ? "J$2,000 at the gate · Limited RSVP" : (dec10 || (holiday && !isPlaceholder)) ? "Free admission" : rsvpEligible ? "RSVP perks and table bookings" : "Details to be announced"}
                       </p>
                       <h2 className="font-display text-4xl uppercase leading-none text-white md:text-6xl">
                         <Link to={eventLink} className="transition hover:text-amber-400">{event.title}</Link>

@@ -232,10 +232,9 @@ export default function Home() {
               )}
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-amber-100/[.06] px-3 py-1">
                 <div><p className="text-sm font-bold text-amber-200">Dec 31 · New Year’s Eve</p>
-                  <p className="text-xs text-gray-200">J$1,500 presold · J$2,000 gate</p></div>
+                  <p className="text-xs text-gray-200">J$2,000 at the gate · Limited RSVP</p></div>
                 <div className="flex flex-wrap gap-x-3">
-                  <Link className="inline-flex min-h-11 items-center text-xs font-bold text-white underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200" to="/new-years-eve#guest-list">Free RSVP info</Link>
-                  <Link className="inline-flex min-h-11 items-center text-xs font-bold text-white underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200" to="/new-years-eve#presold">Presold info</Link>
+                  <Link className="inline-flex min-h-11 items-center text-xs font-bold text-white underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200" to="/new-years-eve#guest-list">RSVP for NYE</Link>
                 </div>
               </div>
             </aside>
@@ -588,7 +587,7 @@ export default function Home() {
                 <Link key={event.id} to={isNewYearsEve(event) ? "/new-years-eve" : "/christmas-eve"} className="block border border-white/20 p-5 text-white hover:border-neon-red">
                   <p className="mb-2 text-neon-red">{formatEventDate(event)}</p>
                   <h3 className="font-heading text-xl">{isNewYearsEve(event) ? "Great Gatsby Masquerade · New Year’s Eve" : "I Luv Hip Hop Christmas Eve"}</h3>
-                  <p className="mt-2">{isNewYearsEve(event) ? "J$1,500 presold · J$2,000 at the gate" : "Free admission · 22 Barbican Road"}</p>
+                  <p className="mt-2">{isNewYearsEve(event) ? "J$2,000 at the gate · Limited RSVP" : "Free admission · 22 Barbican Road"}</p>
                 </Link>
               ))}
             </div>

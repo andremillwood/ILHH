@@ -1,7 +1,7 @@
 export const december10 = { id: 48, date: "2026-12-10" } as const;
 export const december17 = { id: 49, date: "2026-12-17" } as const;
 export const christmasEve = { id: 50, date: "2026-12-24" } as const;
-export const newYearsEve = { id: 51, date: "2026-12-31", presold: 1500, gate: 2000 } as const;
+export const newYearsEve = { id: 51, date: "2026-12-31", gate: 2000 } as const;
 
 export function isHolidayEvent(event: { id: number; event_date: string }) {
   return (event.id === christmasEve.id && event.event_date === christmasEve.date)
