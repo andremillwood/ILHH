@@ -26,7 +26,7 @@ const editions = {
     title: "New Year’s Eve",
     theme: "Great Gatsby Masquerade",
     lead: "Dress for the masquerade. Ring in the new year with I Luv Hip Hop.",
-    flyer: "/flyers/ilhh-nye-2026-type.svg",
+    flyer: "/flyers/ilhh-nye-2026-lineup.webp",
     otherPath: "/christmas-eve",
     otherLabel: "Christmas Eve",
   },
@@ -121,7 +121,7 @@ export default function HolidayLanding() {
             </article>
 
             <figure className={nye ? "mx-auto w-full max-w-lg border border-amber-300/40 bg-black p-2" : "mx-auto w-full max-w-md border border-neon-red/50 bg-black p-2"}>
-              <img src={flyer} alt={`I Luv Hip Hop ${edition.title} artwork`} width={nye ? 720 : 941} height={nye ? 900 : 1672}
+              <img src={flyer} alt={`I Luv Hip Hop ${edition.title} artwork`} width={nye ? 865 : 941} height={nye ? 1536 : 1672} decoding="async"
                 onError={e => { if (otherArtwork && !e.currentTarget.src.endsWith(edition.flyer)) e.currentTarget.src = edition.flyer; }}
                 className="h-auto max-h-[42rem] w-full object-contain" />
             </figure>
@@ -143,6 +143,17 @@ export default function HolidayLanding() {
                 </div>
               )}
           </section>
+
+          {nye && upcoming && (
+            <section aria-labelledby="masquerade-style" className="mt-10 grid items-center gap-6 border-t border-amber-300/25 pt-8 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+              <div>
+                <h2 id="masquerade-style" className="font-display text-4xl uppercase">Dress for the masquerade</h2>
+                <p className="mt-3 text-gray-300">Masks, evening wear and a little Gatsby glamour. Meet us at Dulcé Lounge on December 31.</p>
+                <Link to="/new-years-eve#guest-list" className="press-button mt-5 inline-block">RSVP for NYE</Link>
+              </div>
+              <img src="/flyers/ilhh-nye-2026-masquerade.webp" alt="Gold masquerade masks and black eveningwear, the Great Gatsby New Year’s Eve artwork" width={650} height={1154} loading="lazy" decoding="async" className="mx-auto h-auto max-h-[26rem] w-full object-contain" />
+            </section>
+          )}
 
           {lineup.length > 0 && (
             <section aria-labelledby="lineup-title" className="mt-10 border-t border-white/20 pt-8">

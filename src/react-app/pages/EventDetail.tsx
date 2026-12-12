@@ -106,7 +106,7 @@ export default function EventDetail() {
         <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/85 to-black" />
         <div className="relative z-10 max-w-7xl mx-auto grid lg:grid-cols-[0.85fr_1.15fr] gap-10 items-center">
           <div className="neon-border bg-black/80 overflow-hidden">
-            <div className={(dec10 || dec17 || (holiday && !isNewYearsEve(event))) ? "aspect-[9/16]" : "aspect-[4/5]"}>
+            <div className={(dec10 || dec17 || holiday) ? "aspect-[9/16]" : "aspect-[4/5]"}>
               <img
                 src={event.flyer_url || "/brand/ilhh-logo.png"}
                 alt={event.flyer_url ? event.title : "I Luv Hip Hop logo"}

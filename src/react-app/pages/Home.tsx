@@ -231,8 +231,11 @@ export default function Home() {
                 </div>
               )}
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-amber-100/[.06] px-3 py-1">
-                <div><p className="text-sm font-bold text-amber-200">Dec 31 · New Year’s Eve</p>
-                  <p className="text-xs text-gray-200">J$2,000 at the gate · Limited RSVP</p></div>
+                <div className="flex items-center gap-2">
+                  <img src="/flyers/ilhh-nye-2026-mark.webp" alt="" width={32} height={32} decoding="async" className="h-8 w-8 shrink-0 rounded bg-white object-contain" />
+                  <div><p className="text-sm font-bold text-amber-200">Dec 31 · New Year’s Eve</p>
+                    <p className="text-xs text-gray-200">J$2,000 at the gate · Limited RSVP</p></div>
+                </div>
                 <div className="flex flex-wrap gap-x-3">
                   <Link className="inline-flex min-h-11 items-center text-xs font-bold text-white underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200" to="/new-years-eve#guest-list">RSVP for NYE</Link>
                 </div>
