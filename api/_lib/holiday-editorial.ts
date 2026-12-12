@@ -20,8 +20,8 @@ const edits = {
         date: newYearsEve.date, title: 'I Luv Hip Hop New Year’s Eve', theme: 'Great Gatsby Masquerade',
         sub_theme: 'Great Gatsby Masquerade',
         description: 'Ring in the new year at the Great Gatsby Masquerade with headliner Supa Hype and resident DJ Steamaz.',
-        event_time: null, venue_name: null, venue_address: null,
-        flyer_url: '/flyers/ilhh-nye-2026-type.svg', is_featured: true, is_special: true,
+        event_time: null, venue_name: 'Dulcé Lounge', venue_address: '22 Barbican Road, Kingston',
+        flyer_url: '/flyers/ilhh-nye-2026-lineup.webp', is_featured: true, is_special: true,
         djs: [
             { id: -5101, dj_name: 'Supa Hype', dj_description: 'Headliner', is_resident: 0 },
             { id: -5102, dj_name: 'Steamaz', dj_description: null, is_resident: 1 },
