@@ -4,6 +4,7 @@ import Navigation from "@/react-app/components/Navigation";
 import Footer from "@/react-app/components/Footer";
 import ProductCard from "@/react-app/components/merch/ProductCard";
 import CartPanel from "@/react-app/components/merch/CartPanel";
+import MasqueradeScene from "@/react-app/components/MasqueradeScene";
 import { useCart } from "@/react-app/lib/CartContext";
 import { merchCategories } from "@/react-app/lib/merchProducts";
 import { useMerchCatalog } from "@/react-app/lib/useMerchCatalog";
@@ -83,6 +84,25 @@ export default function Merch() {
               </div>
             </div>
           </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="nye-merch-feature" className="border-y border-amber-300/30 bg-[#11100d] px-4 py-12 text-white">
+        <div className="mx-auto grid max-w-7xl items-center gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <div className="max-w-xl">
+            <p className="text-xs font-bold uppercase tracking-[.25em] text-amber-200">Holiday edition / December 31, 2026</p>
+            <h2 id="nye-merch-feature" className="mt-3 font-display text-5xl uppercase leading-none sm:text-6xl">Wear the movement to NYE.</h2>
+            <p className="mt-4 leading-7 text-gray-300">
+              Dress for the Great Gatsby Masquerade and explore our existing made-to-order ILHH collection.
+              The event-themed artwork is a campaign concept, not an available merchandise SKU.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <a href="#products" className="press-button">Shop available merch</a>
+              <Link to="/new-years-eve" className="press-button-secondary border-amber-300/60">NYE event details</Link>
+            </div>
+            <p className="mt-4 text-xs text-gray-400">Check production and delivery estimates before ordering for an event date.</p>
+          </div>
+          <div className="max-w-lg"><MasqueradeScene format="square" finish="gold" label="Reusable Art Deco golden masquerade brand scene for the NYE campaign" /></div>
         </div>
       </section>
 

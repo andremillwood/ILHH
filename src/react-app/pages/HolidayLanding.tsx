@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router";
 import { ArrowRight, CalendarDays, MapPin, Mic2 } from "lucide-react";
 import Footer from "@/react-app/components/Footer";
 import HolidayAdmission from "@/react-app/components/HolidayAdmission";
+import MasqueradeScene from "@/react-app/components/MasqueradeScene";
 import Navigation from "@/react-app/components/Navigation";
 import ShareButtons from "@/react-app/components/ShareButtons";
 import { formatEventDate, isWeeklyPlaceholder, jamaicaDateKey } from "@/react-app/lib/platform";
@@ -126,6 +127,27 @@ export default function HolidayLanding() {
                 className="h-auto max-h-[42rem] w-full object-contain" />
             </figure>
           </div>
+
+          {nye && upcoming && (
+            <section aria-labelledby="nye-art-title" className="mt-12 overflow-hidden border border-amber-300/40 bg-[#100e0b]">
+              <div className="grid items-center lg:grid-cols-2">
+                <div className="p-6 sm:p-9">
+                  <p className="text-xs font-bold uppercase tracking-[.25em] text-amber-200">The 2026 NYE edition</p>
+                  <h2 id="nye-art-title" className="mt-3 font-display text-4xl uppercase leading-none text-white sm:text-6xl">A night worth dressing for.</h2>
+                  <p className="mt-4 max-w-lg leading-7 text-gray-300">
+                    Great Gatsby Masquerade. Explore the look, discover official I Luv Hip Hop apparel,
+                    and check admission availability before December 31.
+                  </p>
+                  <div className="mt-6 flex flex-wrap gap-3">
+                    <Link to={`${edition.path}#admission`} className="press-button">Admission details</Link>
+                    <Link to="/merch" className="press-button-secondary border-amber-300/60">Shop official merch</Link>
+                  </div>
+                  <p className="mt-4 text-xs text-gray-400">Merchandise is sold separately. No admission or NYE exclusive product is included.</p>
+                </div>
+                <div className="bg-black p-4 sm:p-6"><MasqueradeScene finish="gold" label="Procedural golden Great Gatsby masquerade mask and Art Deco composition" /></div>
+              </div>
+            </section>
+          )}
 
           <section id="admission" tabIndex={-1} aria-labelledby="admission-title" className="mt-12 scroll-mt-28 border-t border-white/20 pt-8">
             <h2 id="admission-title" className="mb-5 font-display text-4xl uppercase md:text-6xl">Admission</h2>

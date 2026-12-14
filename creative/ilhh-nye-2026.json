@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "campaign": "ilhh-nye-2026",
+  "brand": "I Luv Hip Hop",
+  "event": {
+    "id": 51,
+    "date": "2026-12-31",
+    "title": "Great Gatsby Masquerade",
+    "path": "/new-years-eve"
+  },
+  "scene": {
+    "id": "gatsby-mask-v1",
+    "source": "src/react-app/components/MasqueradeScene.tsx",
+    "seed": 20261231,
+    "parameters": {
+      "format": [
+        "wide",
+        "square"
+      ],
+      "finish": [
+        "gold",
+        "silver"
+      ]
+    },
+    "deterministic": true,
+    "scope": "browser procedural vector prototype; not a photorealistic Blender render"
+  },
+  "graph": [
+    "approved-brand-inputs",
+    "geometry",
+    "materials",
+    "camera",
+    "render-variants",
+    "quality-control",
+    "web-assets",
+    "distribution",
+    "conversion-attribution"
+  ],
+  "exports": [
+    {
+      "target": "web",
+      "formats": [
+        "WebP",
+        "AVIF"
+      ],
+      "sizes": [
+        "1600x900"
+      ]
+    },
+    {
+      "target": "social",
+      "formats": [
+        "WebP",
+        "MP4"
+      ],
+      "sizes": [
+        "1080x1350",
+        "1080x1920"
+      ]
+    },
+    {
+      "target": "merch",
+      "formats": [
+        "WebP"
+      ],
+      "sizes": [
+        "1200x1200"
+      ]
+    }
+  ],
+  "production": {
+    "renderer": "Blender Cycles",
+    "geometry": "Geometry Nodes",
+    "orchestrator": "Python",
+    "video": "FFmpeg",
+    "realtime": "Three.js/GLSL only if required",
+    "cxx": "selectively for measured performance bottlenecks"
+  },
+  "commerce": {
+    "ticketing": "use existing API and authorized provider only",
+    "merch": "retain existing Printful catalogue and verified variants; do not create unapproved SKUs",
+    "table": "do not invent a booking endpoint or package",
+    "preorders": "disabled until a product, price, fulfillment and refund policy are approved"
+  },
+  "releaseGates": [
+    "npm ci",
+    "npm run build",
+    "npm run lint",
+    "Safari and mobile QA",
+    "authorized admission readiness",
+    "merchandise fulfillment readiness",
+    "staging checkout tests",
+    "operator production approval"
+  ]
+}
