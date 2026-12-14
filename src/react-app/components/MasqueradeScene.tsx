@@ -81,7 +81,7 @@ export default function MasqueradeScene({
           <path d="M0 -78 L-11 -106 L0 -125 L11 -106Z" fill={palette.light} />
         </g>
       </g>
-      <rect x="15" y="15" width="calc(100% - 30px)" height="calc(100% - 30px)" fill="none" stroke={palette.line} strokeOpacity=".5" />
+      <rect x="15" y="15" width={wide ? 930 : 610} height={wide ? 510 : 610} fill="none" stroke={palette.line} strokeOpacity=".5" />
     </svg>
   );
 }
