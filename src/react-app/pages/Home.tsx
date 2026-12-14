@@ -222,21 +222,26 @@ export default function Home() {
         <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 -z-10 w-3/4 bg-gradient-to-l from-[#42101b] to-transparent" />
         <div className="mx-auto max-w-7xl">
           {today <= newYearsEve.date && (
-            <aside aria-label="New Year’s Eve at Dulcé Lounge" className="mb-6 flex flex-wrap items-center justify-between gap-x-5 gap-y-3 border border-amber-300/60 bg-[#24170a] px-4 py-3 sm:mb-8 sm:px-5">
-              <div className="flex min-w-0 items-center gap-3">
-                <img src="/flyers/ilhh-nye-2026-mark.webp" alt="" width={40} height={40} decoding="async" className="h-10 w-10 shrink-0 rounded bg-white object-contain" />
-                <div>
-                  <p className="font-heading text-xs font-bold uppercase tracking-wider text-amber-200">Dec 31 <span aria-hidden="true">·</span> Dulcé Lounge</p>
-                  <p className="font-heading text-base font-bold leading-tight sm:text-lg">Great Gatsby Masquerade</p>
-                  <p className="mt-1 text-xs text-gray-200 sm:text-sm">
-                    J$2,000 at the gate <span aria-hidden="true">·</span> {nyeRsvpState === "full" ? "RSVP list full" : nyeRsvpState === "closed" ? "Online RSVPs closed" : "Limited RSVPs"}
-                  </p>
+            <aside aria-label="New Year’s Eve at Dulcé Lounge" className="relative mb-10 overflow-hidden border border-[#a9874c] bg-[#0c0a08] text-[#f6e7c5]">
+              <div className="grid lg:grid-cols-[1.15fr_.85fr] items-center">
+                <div className="relative z-10 p-7 sm:p-12 lg:p-16">
+                  <p className="text-xs font-bold uppercase tracking-[.3em] text-[#d9b778]">I Luv Hip Hop presents · December 31</p>
+                  <p className="mt-8 font-serif text-[clamp(3rem,7vw,7rem)] leading-[.88] tracking-tight">The Great<br/>Gatsby.</p>
+                  <p className="mt-4 text-xl uppercase tracking-[.24em] text-[#d9b778]">NYE Masquerade</p>
+                  <p className="mt-6 max-w-md text-base leading-relaxed text-[#e3d7c3]">One final night of hip hop in Kingston. Dress for the occasion. Welcome the new year at Dulcé Lounge.</p>
+                  <div className="mt-7 flex flex-wrap gap-3">
+                    <Link to="/new-years-eve#guest-list" className="inline-flex min-h-12 items-center justify-center bg-[#e3c17e] px-6 py-3 font-bold text-black hover:bg-white">{nyeRsvpState === "open" ? "Reserve your spot" : "NYE admission details"} <ArrowRight size={18} className="ml-2" aria-hidden="true"/></Link>
+                    <Link to="/merch" className="inline-flex min-h-12 items-center border border-[#a9874c] px-6 py-3 font-bold">Shop ILHH merch</Link>
+                  </div>
+                  <p className="mt-5 text-sm text-[#d9b778]">J$2,000 at the gate · {nyeRsvpState === "full" ? "RSVP list full" : nyeRsvpState === "closed" ? "Online RSVPs closed" : "Check RSVP availability"}</p>
+                </div>
+                <div className="relative flex min-h-[320px] items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_center,#594322_0%,#15100b_55%,#080706_100%)] p-5 sm:p-8">
+                  <img src="/flyers/ilhh-nye-2026-lineup.webp" alt="Official I Luv Hip Hop Great Gatsby Masquerade lineup flyer" width={865} height={1536} fetchPriority="high" className="relative max-h-[580px] w-auto max-w-full object-contain shadow-2xl"/>
                 </div>
               </div>
-              <Link to="/new-years-eve#guest-list"
-                className="inline-flex min-h-11 w-full items-center justify-center gap-2 bg-amber-300 px-4 py-2 text-sm font-extrabold text-black hover:bg-amber-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:w-auto">
-                {nyeRsvpState === "open" ? "Reserve your NYE spot" : "See NYE RSVP details"} <ArrowRight size={17} aria-hidden="true" />
-              </Link>
+              <div className="grid grid-cols-3 border-t border-[#a9874c]/50 text-center text-xs uppercase tracking-widest sm:text-sm">
+                {["December 31","Dulcé Lounge","Kingston, Jamaica"].map(item => <div key={item} className="border-r border-[#a9874c]/30 px-2 py-4 last:border-r-0">{item}</div>)}
+              </div>
             </aside>
           )}
 
