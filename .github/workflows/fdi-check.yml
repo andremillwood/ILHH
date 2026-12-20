@@ -1,0 +1,23 @@
+name: FDI browser checks
+on:
+  pull_request:
+    paths: ['fdi/**', '.github/workflows/fdi-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Fetch audit files only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir fdi
+          for file in audit.py profile.json test_audit.py; do
+            gh api -H "Accept: application/vnd.github.raw+json" "repos/$GITHUB_REPOSITORY/contents/fdi/$file?ref=$GITHUB_SHA" > "fdi/$file"
+          done
+      - run: python -m pip install playwright==1.66.1
+      - run: python -m playwright install --with-deps chromium
+      - run: python fdi/test_audit.py

@@ -1,0 +1,24 @@
+{
+  "project": "ILHH",
+  "goal": "Confirm an event RSVP",
+  "guidance": "Keep guest list and paid access distinct. Verify event date, venue, gate price and capacity.",
+  "widths": [
+    320,
+    390,
+    768,
+    1024,
+    1280,
+    1440
+  ],
+  "spacing": [
+    4,
+    8,
+    12,
+    16,
+    24,
+    32,
+    48,
+    64,
+    96
+  ]
+}
