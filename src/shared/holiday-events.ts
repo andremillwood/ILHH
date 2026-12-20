@@ -18,7 +18,6 @@ export function isHolidayEventId(id: number) {
 
 export const christmasEveLineup = [
   { id: -5001, dj_name: "Blaxxtar", dj_description: "As Santa Claus", is_resident: 0 },
-  { id: -5002, dj_name: "DJ Andre Millwood", dj_description: null, is_resident: 0 },
 ];
 
 export function isDecember10(event: { id: number; event_date: string }) {

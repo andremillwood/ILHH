@@ -12,7 +12,7 @@ const edits = {
     [christmasEve.id]: {
         date: christmasEve.date, title: 'I Luv Hip Hop Christmas Eve', theme: 'Christmas Eve',
         sub_theme: 'Christmas costumes and gear encouraged',
-        description: 'Christmas Eve with Blaxxtar as Santa Claus and DJ Andre Millwood. Free admission.',
+        description: 'Christmas Eve with Blaxxtar as Santa Claus. Free admission.',
         event_time: null, venue_name: 'Dulcé Lounge', venue_address: '22 Barbican Road, Kingston',
         flyer_url: '/flyers/ilhh-christmas-eve-2026.webp', is_featured: true, is_special: true, djs: christmasEveLineup,
     },
@@ -29,7 +29,7 @@ const edits = {
     },
 } as const;
 
-export function withHolidayEditorial<T extends EventRow & { djs?: ReadonlyArray<{ dj_name: string }> }>(event: T) {
+export function withHolidayEditorial<T extends EventRow & { description?: string | null; djs?: ReadonlyArray<{ dj_name: string }>; event_djs?: ReadonlyArray<{ dj_name: string }> }>(event: T) {
     if (event.id === december17.id && event.event_date === december17.date && event.title === 'ILHH Weekly') {
         return {
             ...event,
@@ -42,6 +42,22 @@ export function withHolidayEditorial<T extends EventRow & { djs?: ReadonlyArray<
                 ...(event.djs ?? []).filter(({ dj_name }) => !/^(?:dj\s+)?troy\s+finzi$/i.test(dj_name.trim())),
             ],
         };
+    }
+    // Keep this lineup correction scoped to the December 24, 2026 event.
+    // Apply it to database-backed listings as well as the editorial fallback.
+    if (event.id === christmasEve.id && event.event_date === christmasEve.date) {
+        const keepDj = ({ dj_name }: { dj_name: string }) => !/^(?:dj\s+)?andre\s+millwood$/i.test(dj_name.trim());
+        const corrected = {
+            ...event,
+            djs: event.djs?.filter(keepDj),
+            ...(Array.isArray(event.event_djs) ? { event_djs: event.event_djs.filter(keepDj) } : {}),
+            ...(typeof event.description === 'string' ? {
+                description: event.description.replace(/\s+and\s+(?:DJ\s+)?Andre\s+Millwood\b/gi, ''),
+            } : {}),
+        };
+        if (event.title !== 'ILHH Weekly') return corrected;
+        const { date: _date, ...fields } = edits[christmasEve.id];
+        return { ...corrected, ...fields };
     }
     const edit = edits[event.id as keyof typeof edits];
     if (!edit || edit.date !== event.event_date || event.title !== 'ILHH Weekly') return event;
