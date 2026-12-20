@@ -387,6 +387,7 @@ export const ownedRecaps = [
     [145, 45, '2026-11-19', 'Nov 19th, 2026', '7lACz8JgPmgRa1we', 43],
     [146, 46, '2026-11-26', 'Nov 26th, 2026', '0Z1uwQwXKdN1hSox', 58],
     [147, 47, '2026-12-03', 'Dec 3rd, 2026', 'DC3pcKkI08uid1zx', 53],
+    [148, 48, '2026-12-10', 'Dec 10th, 2026', 'cbIYVfe8MarsX6kp', 90],
 ] as const;
 export const archiveEventDates = [...new Set([
     ...verifiedMatches.map(([, date]) => date), ...ownedRecaps.map(([, , date]) => date),
