@@ -578,7 +578,7 @@ export default function Home() {
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 {newProducts.map((product) => (
-                  <Link key={product.id} to={`/merch/product/${product.id}`} className="group grid grid-cols-[110px_1fr] gap-4 border border-black/15 bg-white/45 p-3 transition hover:border-neon-red hover:bg-white">
+                  <Link key={product.id} to={`/merch/product/${product.id}`} className="group grid grid-cols-1 sm:grid-cols-[110px_1fr] [overflow-wrap:anywhere] gap-4 border border-black/15 bg-white/45 p-3 transition hover:border-neon-red hover:bg-white">
                     <div className={`relative aspect-square overflow-hidden bg-gradient-to-br ${product.imageClass}`}>
                       {product.badge && <span className="absolute left-2 top-2 z-10 bg-neon-red px-2 py-1 font-heading text-[10px] uppercase text-black">{product.badge}</span>}
                       {product.images[0]?.url ? (
@@ -752,7 +752,7 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 [overflow-wrap:anywhere]">
             <div className="press-panel p-5">
               <div className="mb-4 flex items-center gap-3">
                 <Headphones className="h-8 w-8 text-neon-red" />
@@ -1017,8 +1017,8 @@ export default function Home() {
       {/* Membership Teaser */}
       <section className="py-20 px-4 bg-gradient-to-b from-black to-neon-red/10">
         <div className="max-w-4xl mx-auto text-center">
-          <div className="neon-border bg-black p-12 chrome-text-card">
-            <h2 className="font-display text-5xl md:text-7xl mb-6 chrome-text">
+          <div className="neon-border bg-black px-4 py-8 sm:p-12 chrome-text-card">
+            <h2 className="font-display text-3xl sm:text-5xl md:text-7xl mb-6 chrome-text [overflow-wrap:anywhere]">
               UNLOCK EXCLUSIVE ACCESS
             </h2>
             <p className="text-xl text-white mb-8 font-heading">
