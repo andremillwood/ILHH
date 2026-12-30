@@ -35,7 +35,7 @@ async function notifyNyeAdmins(supabase: SupabaseClient, code: string) {
             subject: 'New NYE reservation | I Luv Hip Hop',
             preview: 'One new confirmed reservation for Dec 31.',
             title: 'New NYE reservation',
-            intro: 'One spot was reserved for the Great Gatsby Masquerade on December 31. Admission is J$2,000 at the gate; no payment has been collected online.',
+            intro: 'One spot was reserved for the Great Gatsby Masquerade on December 31. Free admission before 10 p.m. with confirmed RSVP; J$2,000 at the gate otherwise. No payment has been collected online.',
             sections: [{
                 title: 'Reservation details',
                 rows: [['Guest name', guestName], ['Reserved at (Jamaica time)', reservedAt]],

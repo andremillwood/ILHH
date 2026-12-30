@@ -6,6 +6,7 @@ import { syncPrintfulOrderStatus, logOrderEvent } from './_lib/orders.js';
 import { syncPrintfulProducts } from './_lib/printful-sync.js';
 import { SUPERADMIN_EMAILS } from './_lib/admin-accounts.js';
 import { newYearsEve } from '../src/shared/holiday-events.js';
+import { parseGuestLookup, applyGuestLookup } from './_lib/nye-guest-lookup.js';
 
 const ADMIN_EMAILS = (process.env.ADMIN_NOTIFY_EMAILS || 'andremillwood@gmail.com,frankgriz@gmail.com,admin@ilovehiphopja.com')
     .split(',')
@@ -737,12 +738,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
             if (resource === 'nye_reservations') {
                 res.setHeader('Cache-Control', 'private, no-store');
-                if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
-                const { data, count, error } = await supabase.from('event_guest_list_entries')
+                if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+                const lookup = req.method === 'POST' ? parseGuestLookup(req.body?.query) : null;
+                if (req.method === 'POST' && !lookup) return res.status(400).json({ error: 'Enter a name, email or confirmation code.' });
+                const base = supabase.from('event_guest_list_entries')
                     .select('id,name,created_at', { count: 'exact' })
-                    .eq('event_id', newYearsEve.id).order('created_at', { ascending: true }).limit(100);
-                if (error) throw error;
-                return res.status(200).json({ reservations: data || [], total: count ?? (data || []).length });
+                    .eq('event_id', newYearsEve.id);
+                // Apply the search before the existing result limit. Never expose email or request keys.
+                const query = lookup ? applyGuestLookup(base, lookup) : base;
+                const { data, count, error } = await query.order('created_at', { ascending: true }).limit(100);
+                if (error || count === null) throw error || new Error('Guest count unavailable');
+                return res.status(200).json({ reservations: data || [], total: count });
             }
 
             if (resource === 'rsvps') {

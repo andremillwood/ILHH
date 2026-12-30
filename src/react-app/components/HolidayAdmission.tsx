@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { newYearsEve } from "@/shared/holiday-events";
+import { nyeAdmissionCopy } from "@/shared/holiday-events";
 
 export default function HolidayAdmission() {
   const [status, setStatus] = useState<"open" | "full" | "closed" | null>(null);
@@ -47,10 +47,10 @@ export default function HolidayAdmission() {
     <section aria-label="New Year’s Eve admission" className="mb-8">
       <div id="guest-list" tabIndex={-1} className="scroll-mt-28 border border-white/30 bg-black/80 p-5">
         <h2 className="font-heading text-xl text-white">Reserve your spot</h2>
-        <p className="my-3 text-sm text-gray-300">One spot per confirmed RSVP. J${newYearsEve.gate.toLocaleString("en-JM")} per person, payable at the gate. No payment is taken online.</p>
+        <p className="my-3 text-sm text-gray-300">One spot per confirmed RSVP. {nyeAdmissionCopy}. No payment is taken online.</p>
         {status === "open" && !code && <p className="mb-3 text-sm text-gray-300">Online reservations close December 31 at 6 p.m. Jamaica time, or once all spots are taken.</p>}
         {code ? <div role="status" className="space-y-2 text-sm text-white">
-          <p className="font-heading">Your spot is reserved for one person. Pay J$2,000 at the gate.</p>
+          <p className="font-heading">Your spot is reserved for one person. {nyeAdmissionCopy}.</p>
           <p>Save this confirmation code for the door:</p>
           <code className="block break-all">{code}</code>
         </div>

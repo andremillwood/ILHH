@@ -7,7 +7,7 @@ import MasqueradeScene from "@/react-app/components/MasqueradeScene";
 import Navigation from "@/react-app/components/Navigation";
 import ShareButtons from "@/react-app/components/ShareButtons";
 import { formatEventDate, isWeeklyPlaceholder, jamaicaDateKey } from "@/react-app/lib/platform";
-import { christmasEve, christmasEveLineup, newYearsEve } from "@/shared/holiday-events";
+import { christmasEve, christmasEveLineup, newYearsEve, nyeAdmissionCopy } from "@/shared/holiday-events";
 import type { EventWithDJs } from "@/shared/types";
 
 const editions = {
@@ -155,7 +155,7 @@ export default function HolidayLanding() {
               : nye ? admissionReady ? <HolidayAdmission key={edition.id} /> : (
                 <div id="guest-list" tabIndex={-1} className="scroll-mt-28 border border-white/30 p-5">
                   <h3 className="font-heading text-xl">Reserve your spot</h3>
-                  <p className="mt-2">J$2,000 per person, payable at the gate.</p>
+                  <p className="mt-2">{nyeAdmissionCopy}.</p>
                   <p className="mt-2 text-gray-300">Limited reservations. The RSVP list is not open.</p>
                 </div>
               ) : (

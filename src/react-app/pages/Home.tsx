@@ -9,7 +9,7 @@ import { useAuth } from "@/lib/AuthContext";
 import type { EventWithDJs, Mixtape, Article } from "@/shared/types";
 import { useMerchCatalog } from "@/react-app/lib/useMerchCatalog";
 import { merchCategories } from "@/react-app/lib/merchProducts";
-import { christmasEve, isDecember10, isHolidayEvent, isNewYearsEve, newYearsEve } from "@/shared/holiday-events";
+import { christmasEve, isDecember10, isHolidayEvent, isNewYearsEve, newYearsEve, nyeAdmissionCopy } from "@/shared/holiday-events";
 import { currentOrNextThursday, findThursdayEdition } from "@/shared/thursday";
 import { isDesignatedRsvpEvent, isWeeklyPlaceholder, jamaicaDateKey } from "@/react-app/lib/platform";
 import { normalizeImageUrl } from "@/react-app/lib/imageUrls";
@@ -233,7 +233,7 @@ export default function Home() {
                     <Link to="/new-years-eve#guest-list" className="inline-flex min-h-12 items-center justify-center bg-[#e3c17e] px-6 py-3 font-bold text-black hover:bg-white">{nyeRsvpState === "open" ? "Reserve your spot" : "NYE admission details"} <ArrowRight size={18} className="ml-2" aria-hidden="true"/></Link>
                     <Link to="/merch" className="inline-flex min-h-12 items-center border border-[#a9874c] px-6 py-3 font-bold">Shop ILHH merch</Link>
                   </div>
-                  <p className="mt-5 text-sm text-[#d9b778]">J$2,000 at the gate · {nyeRsvpState === "full" ? "RSVP list full" : nyeRsvpState === "closed" ? "Online RSVPs closed" : "Check RSVP availability"}</p>
+                  <p className="mt-5 text-sm text-[#d9b778]">{nyeAdmissionCopy} · {nyeRsvpState === "full" ? "RSVP list full" : nyeRsvpState === "closed" ? "Online RSVPs closed" : "Check RSVP availability"}</p>
                 </div>
                 <div className="relative flex min-h-[320px] items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_center,#594322_0%,#15100b_55%,#080706_100%)] p-5 sm:p-8">
                   <img src="/flyers/ilhh-nye-2026-lineup.webp" alt="Official I Luv Hip Hop Great Gatsby Masquerade lineup flyer" width={865} height={1536} fetchPriority="high" className="relative max-h-[580px] w-auto max-w-full object-contain shadow-2xl"/>
@@ -652,7 +652,7 @@ export default function Home() {
                 <Link key={event.id} to={isNewYearsEve(event) ? "/new-years-eve" : "/christmas-eve"} className="block border border-white/20 p-5 text-white hover:border-neon-red">
                   <p className="mb-2 text-neon-red">{formatEventDate(event)}</p>
                   <h3 className="font-heading text-xl">{isNewYearsEve(event) ? "Great Gatsby Masquerade · New Year’s Eve" : "I Luv Hip Hop Christmas Eve"}</h3>
-                  <p className="mt-2">{isNewYearsEve(event) ? "J$2,000 at the gate · Limited RSVP" : "Free admission · 22 Barbican Road"}</p>
+                  <p className="mt-2">{isNewYearsEve(event) ? nyeAdmissionCopy : "Free admission · 22 Barbican Road"}</p>
                 </Link>
               ))}
             </div>

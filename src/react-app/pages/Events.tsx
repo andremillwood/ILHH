@@ -4,7 +4,7 @@ import { Calendar, MapPin, Mic2, Filter, Radio, Ticket, Search, SlidersHorizonta
 import Navigation from "@/react-app/components/Navigation";
 import Footer from "@/react-app/components/Footer";
 import type { EventWithDJs } from "@/shared/types";
-import { isDecember10, isHolidayEvent, isNewYearsEve } from "@/shared/holiday-events";
+import { isDecember10, isHolidayEvent, isNewYearsEve, nyeAdmissionCopy } from "@/shared/holiday-events";
 import { isDesignatedRsvpEvent, isWeeklyPlaceholder, jamaicaDateKey } from "@/react-app/lib/platform";
 
 type EventFilter = "upcoming" | "past" | "all";
@@ -388,7 +388,7 @@ export default function Events() {
                               Event Details
                             </Link>
                             <p className="text-sm text-gray-500 font-heading">
-                              {isWeeklyPlaceholder(event) ? "Check back for confirmed details." : isNewYearsEve(event) ? "J$2,000 at the gate · Limited RSVP" : (isHolidayEvent(event) || isDecember10(event)) ? "Free admission" : "Listed for discovery."}
+                              {isWeeklyPlaceholder(event) ? "Check back for confirmed details." : isNewYearsEve(event) ? nyeAdmissionCopy : (isHolidayEvent(event) || isDecember10(event)) ? "Free admission" : "Listed for discovery."}
                             </p>
                           </div>
                         )}
