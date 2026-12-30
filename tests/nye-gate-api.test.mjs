@@ -22,3 +22,30 @@ test('gate consent export owner only',async()=>{
  r=response();await nyeGateAdmin({method:'GET',query:{action:'emails'}},r,fixture(),owner);assert.equal(r.code,200);assert.equal(r.data.subscribers.length,1);}
  finally{if(prior===undefined)delete process.env.NYE_EVENT_STAFF_EMAIL;else process.env.NYE_EVENT_STAFF_EMAIL=prior;}
 });
+
+
+test('second staff gets operational gate access only; generic or owner-only permissions do not follow',async()=>{
+ const second={...owner,email:'tanyathelwell@gmail.com'};
+ const previous={env:process.env.VERCEL_ENV,second:process.env.NYE_EVENT_SECOND_STAFF_EMAIL};
+ const oldNow=Date.now;
+ process.env.VERCEL_ENV='production';
+ process.env.NYE_EVENT_SECOND_STAFF_EMAIL=second.email;
+ Date.now=()=>Date.parse('2027-01-01T03:30:00Z');
+ try{
+   let r=response(),db=fixture();
+   await nyeGateAdmin({method:'POST',body:data,query:{}},r,db,second);
+   assert.equal(r.code,200);
+   assert.equal(db.calls[0].args.p_actor_id,second.id);
+   r=response();await nyeGateAdmin({method:'GET',query:{action:'emails'}},r,fixture(),second);
+   assert.equal(r.code,403);
+   Date.now=()=>Date.parse('2027-01-01T07:00:00Z');
+   r=response();db=fixture();
+   await nyeGateAdmin({method:'POST',body:data,query:{}},r,db,second);
+   assert.equal(r.code,403);
+   assert.equal(db.calls.length,0);
+ }finally{
+   Date.now=oldNow;
+   if(previous.env===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=previous.env;
+   if(previous.second===undefined)delete process.env.NYE_EVENT_SECOND_STAFF_EMAIL;else process.env.NYE_EVENT_SECOND_STAFF_EMAIL=previous.second;
+ }
+});

@@ -47,3 +47,26 @@ test('scoped active guest list, private responses, writes reject forged actor/id
     db=dbMock('cancelled');res=response();await nyeRsvpManagement({method:'PUT',body:{action:'cancel',guestId:guest.id,expectedRevision:4,confirmed:true,tableReconciliationConfirmed:true}},res,db,staff);assert.equal(res.code,200);assert.equal(res.data.outcome,'cancelled');
   }finally{Date.now=oldNow;if(old===undefined)delete process.env.NYE_EVENT_STAFF_EMAIL;else process.env.NYE_EVENT_STAFF_EMAIL=old;}
 });
+
+
+test('second exact production staff slot is independently revocable, expires, and cannot inherit broader administration',()=>{
+  const secondEmail='tanyathelwell@gmail.com', second={...staff,email:secondEmail};
+  const oldEnv=process.env.VERCEL_ENV;
+  process.env.VERCEL_ENV='production';
+  try{
+    assert.equal(canManageNye(second,NYE_STAFF_END-1,staffEmail,''),false);
+    assert.equal(canManageNye(second,NYE_STAFF_END-1,staffEmail,secondEmail),true);
+    assert.equal(canManageNye(staff,NYE_STAFF_END-1,staffEmail,secondEmail),true);
+    assert.equal(canManageNye(second,NYE_STAFF_END,staffEmail,secondEmail),false);
+    assert.equal(canManageNye({...second,email_confirmed_at:null},NYE_STAFF_END-1,staffEmail,secondEmail),false);
+    assert.equal(canManageNye({...second,id:'invalid'},NYE_STAFF_END-1,staffEmail,secondEmail),false);
+    assert.equal(canManageNye({...second,email:'other@example.com',member_role:'admin'},NYE_STAFF_END-1,staffEmail,'other@example.com'),false);
+    assert.equal(canManageNye(second,NYE_STAFF_END-1,secondEmail,''),false);
+    assert.equal(canManageNye(staff,NYE_STAFF_END-1,'',staffEmail),false);
+    assert.equal(canCorrectNyeContact(second),false);
+    assert.equal(isReservedNyeStaff(second),true);
+    assert.equal(canManageNye(owner,NYE_STAFF_END+1,staffEmail,''),true);
+    process.env.VERCEL_ENV='preview';
+    assert.equal(canManageNye(second,NYE_STAFF_END-1,staffEmail,secondEmail),false);
+  } finally {if(oldEnv===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=oldEnv;}
+});
