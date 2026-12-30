@@ -79,3 +79,8 @@ test('guest removed or revised after recovery selection is never newly emailed',
     let calls=0;assert.equal(await confirmGuestEmail(dbMock({rows}),g,async()=>{calls++;return good()}),'pending');assert.equal(calls,0);
   }
 }));
+test('group confirmation says six people, arrive together and same immutable idempotency key',()=>{
+ const m=confirmationMessage({...g,party_size:6});assert.match(m.intro,/covers 6 people/);assert.match(m.intro,/Arrive together/);assert.match(m.intro,/not a table reservation/);
+ assert.equal(m.sections[0].rows.find(r=>r[0]==='Party size')[1],'6');assert.equal(m.idempotencyKey,confirmationMessage(g).idempotencyKey);
+ assert.equal(confirmationMessage({...g,party_size:1}).intro,confirmationMessage(g).intro);
+});

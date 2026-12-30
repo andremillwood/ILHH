@@ -34,7 +34,7 @@ test('scoped active guest list, private responses, writes reject forged actor/id
     await nyeRsvpManagement({method:'GET'},res,db,{...staff,email:'random@example.com',member_role:'admin'});assert.equal(res.code,403);assert.equal(db.calls.length,0);
     res=response();await nyeRsvpManagement({method:'GET'},res,db,staff);assert.equal(res.code,200);assert.equal(res.data.canCorrectContact,false);assert.equal(res.data.total,1);
     assert.equal(res.headers['Cache-Control'],'private, no-store');
-    const select=db.calls.find(x=>x.table==='event_guest_list_entries');assert.equal(select.fields,'id,name,created_at,revision,edited_at');assert.ok(db.calls.some(x=>x.k==='cancelled_at'&&x.v===null));
+    const select=db.calls.find(x=>x.table==='event_guest_list_entries');assert.equal(select.fields,'id,name,created_at,revision,edited_at,party_size');assert.ok(db.calls.some(x=>x.k==='cancelled_at'&&x.v===null));
     db=dbMock();res=response();
     const body={action:'edit',guestId:guest.id,expectedRevision:4,name:'Corrected name'};
     await nyeRsvpManagement({method:'PUT',body:{...body,actor_id:'fake'}},res,db,staff);assert.equal(res.code,400);assert.ok(!db.calls.some(x=>x.name==='manage_nye_rsvp_revision'));

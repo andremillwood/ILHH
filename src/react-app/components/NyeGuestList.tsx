@@ -4,7 +4,7 @@ import { nyeAdmissionCopy } from "@/shared/holiday-events";
 import NyeTableReservation from "@/react-app/components/NyeTableReservation";
 
 export default function NyeGuestList({ authHeader }: { authHeader: string }) {
-  const [state, setState] = useState<{ reservations: Array<{ id: string; name: string; created_at: string; revision:number; edited_at:string|null }>; total: number; canCorrectContact?:boolean } | null>(null);
+  const [state, setState] = useState<{ reservations: Array<{ id: string; name: string; created_at: string; revision:number; edited_at:string|null; party_size?:number }>; total: number; attendeeTotal?:number|null; canCorrectContact?:boolean } | null>(null);
   const [error, setError] = useState(false);
   const [denied,setDenied]=useState(false);
   const [version, setVersion] = useState(0);
@@ -74,7 +74,7 @@ export default function NyeGuestList({ authHeader }: { authHeader: string }) {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 id="nye-guest-list-heading" className="font-heading text-2xl text-amber-200">NYE Gate RSVP Lookup</h3>
-          <p className="mt-1 text-sm text-gray-300">Dec 31 · {nyeAdmissionCopy}.</p>
+          <p className="mt-1 text-sm text-gray-300">Dec 31 · {nyeAdmissionCopy}. Admit only the confirmed party size; groups arrive together.</p>
         </div>
         <button type="button" onClick={() => search(query)} className="inline-flex min-h-11 items-center gap-2 rounded border border-white/30 px-3 py-2 text-sm text-white">
           <RefreshCw size={16} aria-hidden="true" /> Refresh
@@ -103,13 +103,13 @@ export default function NyeGuestList({ authHeader }: { authHeader: string }) {
         : error ? <p role="alert" className="text-amber-200">Could not verify the list. Check your connection and tap Refresh.</p>
         : !state ? <p role="status">Checking NYE reservations…</p>
         : <>
-          <p aria-live="polite" className="mb-3 text-sm text-gray-300">{state.total} {query ? "matching" : "confirmed"} {state.total === 1 ? "reservation" : "reservations"}</p>
+          <p aria-live="polite" className="mb-3 text-sm text-gray-300">{state.total} {query ? "matching" : "confirmed"} {state.total === 1 ? "reservation" : "reservations"}{!query&&Number.isInteger(state.attendeeTotal)&& <> · <strong className="text-amber-200">{state.attendeeTotal} people</strong></>}</p>
           {state.total > state.reservations.length && <p className="mb-3 text-sm text-amber-200">Showing {state.reservations.length} of {state.total}. Search by name, email or code to find any confirmed RSVP.</p>}
           {state.reservations.length === 0 ? <p className="py-4 text-white">{query ? "No matching confirmed RSVP. Check the spelling, email or confirmation code." : "No NYE reservations yet."}</p> : (
             <ul className="divide-y divide-white/15" aria-label="Confirmed reservations">
               {state.reservations.map(row => (
                 <li key={row.id} className="grid gap-1 py-3 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]">
-                  <span className="min-w-0 break-words font-bold text-white"><span className="mb-1 block text-xs font-semibold text-emerald-300">RSVP confirmed</span>{row.name}{row.edited_at&&<span className="block text-xs text-amber-200">Corrected · email requires review</span>}</span>
+                  <span className="min-w-0 break-words font-bold text-white"><span className="mb-1 block text-xs font-semibold text-emerald-300">RSVP confirmed · {(row.party_size??1)===1?"1 person":`${row.party_size} people`}</span>{row.name}{row.edited_at&&<span className="block text-xs text-amber-200">Corrected · email requires review</span>}</span>
                   <code className="break-all text-gray-200" title="Confirmation code">{row.id}</code>
                   <time dateTime={row.created_at} className="text-gray-400">{new Date(row.created_at).toLocaleString("en-JM", { timeZone: "America/Jamaica" })}</time>
                   <div className="flex flex-wrap gap-2 sm:col-span-3">
@@ -124,7 +124,7 @@ export default function NyeGuestList({ authHeader }: { authHeader: string }) {
                       <label className="block text-white text-sm">Guest name<input className="mt-1 w-full rounded border border-white/30 bg-black p-2" value={editor.name} maxLength={100} disabled={busy} onChange={e=>setEditor({...editor,name:e.target.value})}/></label>
                       {state.canCorrectContact&&<label className="block text-white text-sm">Correct email (optional)<input type="email" className="mt-1 w-full rounded border border-white/30 bg-black p-2" value={correctedEmail} disabled={busy} onChange={e=>setCorrectedEmail(e.target.value)}/></label>}
                       <p className="text-sm text-gray-300">The original confirmation code remains. Correct typos only, not ticket transfers. Automatic emails are suspended for this edited record.</p>
-                    </>:<p className="text-sm text-gray-300">This removes {row.name} from the active gate list and frees their place. Their original record and code stay in the audit trail. No cancellation email will be sent. Reconcile any connected table with the venue and contact the guest separately.</p>}
+                    </>:<p className="text-sm text-gray-300">This removes {row.name}’s entire RSVP from the active gate list and frees {row.party_size??1} {(row.party_size??1)===1?"place":"places"}. Their original record and code stay in the audit trail. No cancellation email will be sent. Reconcile any connected table with the venue and contact the guest separately.</p>}
                     <label className="flex items-start gap-2 text-white text-sm"><input type="checkbox" checked={attestation} onChange={e=>setAttestation(e.target.checked)} disabled={busy}/>{editor.mode==="edit"?"I verified these details and understand no automatic email will be sent.":"I confirm this removal and will reconcile any table and guest notification separately."}</label>
                     {editError&&<p role="alert" className="text-rose-200">{editError}</p>}
                     <div className="flex gap-2">

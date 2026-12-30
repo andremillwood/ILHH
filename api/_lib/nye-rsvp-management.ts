@@ -22,13 +22,15 @@ export async function nyeRsvpManagement(req:VercelRequest,res:VercelResponse,db:
             const lookup=req.method==='POST'?parseGuestLookup(req.body?.query):null;
             if(req.method==='POST'&&!lookup) return res.status(400).json({error:'Enter a name, email or confirmation code.'});
             const base=db.from('event_guest_list_entries')
-                .select('id,name,created_at,revision,edited_at',{count:'exact'})
+                .select('id,name,created_at,revision,edited_at,party_size',{count:'exact'})
                 .eq('event_id',newYearsEve.id).is('cancelled_at',null);
             const query=lookup?applyGuestLookup(base,lookup):base;
             const {data,count,error}=await query.order('created_at',{ascending:true}).limit(100);
             if(error||count===null) throw Error('Guest list unavailable');
             // No guest email or original request key is returned.
-            return res.status(200).json({reservations:data||[],total:count,canCorrectContact:canCorrectNyeContact(actor)});
+            const capacity = lookup ? null : await db.rpc('nye_guest_capacity');
+            const attendeeTotal=capacity&&!capacity.error&&Array.isArray(capacity.data)&&Number.isInteger(capacity.data[0]?.attendees)?capacity.data[0].attendees:null;
+            return res.status(200).json({reservations:data||[],total:count,attendeeTotal,canCorrectContact:canCorrectNyeContact(actor)});
         }
         const parsed=actionSchema.safeParse(req.body);
         if(!parsed.success||!actor) return res.status(400).json({error:'Invalid reservation revision or correction'});

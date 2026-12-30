@@ -379,16 +379,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (!resource || resource === 'stats') {
                 if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
 
-                const [eventsResult, membersResult, rsvpsResult, guestListResult, nyeResult] = await Promise.all([
+                const [eventsResult, membersResult, rsvpsResult, guestListResult, nyeResult, capacityResult] = await Promise.all([
                     supabase.from('events').select('id', { count: 'exact', head: true }),
                     supabase.from('members').select('id', { count: 'exact', head: true }),
                     supabase.from('rsvps').select('id', { count: 'exact', head: true }),
                     supabase.from('event_guest_list_entries').select('id', { count: 'exact', head: true }).is('cancelled_at', null),
                     supabase.from('event_guest_list_entries').select('id', { count: 'exact', head: true }).eq('event_id', newYearsEve.id).is('cancelled_at', null),
+                    supabase.rpc('nye_guest_capacity'),
                 ]);
                 const legacyRsvps = rsvpsResult.error || rsvpsResult.count == null ? null : rsvpsResult.count;
                 const guestListRsvps = guestListResult.error || guestListResult.count == null ? null : guestListResult.count;
                 const nyeConfirmedRsvps = nyeResult.error || nyeResult.count == null ? null : nyeResult.count;
+                const nyeConfirmedPeople = !capacityResult.error && Array.isArray(capacityResult.data) && Number.isInteger(capacityResult.data[0]?.attendees) ? capacityResult.data[0].attendees : null;
                 const [ordersResult, failedOrdersResult, eventSubmissionsResult] = await Promise.all([
                     supabase.from('merch_orders').select('id', { count: 'exact', head: true }),
                     supabase.from('merch_orders').select('id', { count: 'exact', head: true }).eq('status_v2', 'failed'),
@@ -418,6 +420,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     legacyRsvps,
                     guestListRsvps,
                     nyeConfirmedRsvps,
+                    nyeConfirmedPeople,
                     totalOrders: ordersResult.count || 0,
                     failedOrders: failedOrdersResult.count || 0,
                     pendingEventSubmissions: eventSubmissionsResult.count || 0,

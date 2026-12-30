@@ -13,8 +13,8 @@ const RETRY_WINDOW = 23 * 60 * 60 * 1000;
 const OWNER = 'andremillwood@gmail.com';
 const MAX_ROWS = 100;
 const MAX_BATCH = 5;
-const guestSchema = z.object({id:z.string().uuid(),name:z.string().min(2).max(100),email:z.string().email().max(254),created_at:z.string(),edited_at:z.string().nullable().optional()});
-type Guest = z.infer<typeof guestSchema>;
+const guestSchema = z.object({id:z.string().uuid(),name:z.string().min(2).max(100),email:z.string().email().max(254),created_at:z.string(),edited_at:z.string().nullable().optional(),party_size:z.number().int().min(1).max(6).default(1)});
+type Guest = z.input<typeof guestSchema>;
 export type MailStatus = 'accepted' | 'accepted_unrecorded' | 'pending' | 'unavailable' | 'outside_window';
 type Message = Parameters<typeof sendBrandedEmail>[0];
 type Sender = (message: Message) => Promise<Awaited<ReturnType<typeof sendBrandedEmail>>>;
@@ -26,13 +26,14 @@ export function recentGuest(row:Guest, now=Date.now(), env=process.env.VERCEL_EN
       !/@(?:example\.(?:com|net|org)|localhost)$|\.(?:test|invalid|localhost)$/i.test(row.email);
 }
 export function confirmationMessage(row:Guest):Message {
+  const partySize=row.party_size??1;
   return {
     to:row.email, from:emailSenders.events, replyTo:OWNER,
     subject:'Your NYE RSVP is confirmed | I Luv Hip Hop',
     preview:'Your reservation is confirmed. Save your confirmation code for the door.',
     eyebrow:'Great Gatsby Masquerade', title:'Your spot is reserved!',
-    intro:'Thank you for RSVPing! Join us for the Great Gatsby Masquerade at Dulcé Lounge on Thursday, December 31. Enjoy complimentary Monymusk drinks on entry. Free admission before 10 p.m. with your confirmed RSVP; J$2,000 at the gate otherwise. One spot per confirmed RSVP.',
-    sections:[{title:'Your reservation',rows:[['Guest',row.name],['Confirmation code',row.id],['Date and time','December 31, 9 p.m.–2 a.m. Jamaica time'],['Venue','Dulcé Lounge, 22 Barbican Road'],['Tables','Limited. Reply to reserve a table before the event.']]}],
+    intro:'Thank you for RSVPing! Join us for the Great Gatsby Masquerade at Dulcé Lounge on Thursday, December 31. Enjoy complimentary Monymusk drinks on entry. Free admission before 10 p.m. with your confirmed RSVP; J$2,000 at the gate otherwise. ' + (partySize===1?'One spot per confirmed RSVP.':`Your confirmation covers ${partySize} people. Arrive together with this code. The J$2,000 gate charge is per person after the free-entry deadline. This is not a table reservation.`),
+    sections:[{title:'Your reservation',rows:[['Guest',row.name],['Confirmation code',row.id],...(partySize>1?[['Party size',String(partySize)] as [string,string]]:[]),['Date and time','December 31, 9 p.m.–2 a.m. Jamaica time'],['Venue','Dulcé Lounge, 22 Barbican Road'],['Tables','Limited. Reply to reserve a table before the event.']]}],
     action:{label:'View event and invite a friend',url:'https://ilovehiphopja.com/new-years-eve#guest-list'},
     footerNote:'18 years or older. Drink responsibly. See you on the dance floor! The I Luv Hip Hop Team.',
     idempotencyKey:'ilhh-nye-rsvp-confirmation/'+receiptKey(row.id),signal:AbortSignal.timeout(4500),redactProviderErrors:true,
@@ -57,9 +58,9 @@ export async function confirmGuestEmail(db:SupabaseClient,row:Guest,sender:Sende
     catch { console.warn('NYE confirmation receipt lookup unavailable'); return 'pending'; }
     if(!recentGuest(row)) return 'outside_window';
     const {data: current,error: currentError}=await db.from('event_guest_list_entries')
-      .select('id,name,email,created_at,edited_at').eq('event_id',newYearsEve.id).eq('id',row.id)
+      .select('id,name,email,created_at,edited_at,party_size').eq('event_id',newYearsEve.id).eq('id',row.id)
       .is('cancelled_at',null).is('edited_at',null).maybeSingle();
-    if(currentError||!current||current.email!==row.email||current.name!==row.name||!recentGuest(current)) return 'pending';
+    if(currentError||!current||current.email!==row.email||current.name!==row.name||(current.party_size??1)!==(row.party_size??1)||!recentGuest(current)) return 'pending';
     const result=await sender(confirmationMessage(row));
     if(result.skipped || result.error || typeof result.data?.id!=='string' || !result.data.id || result.data.id.length>200) return 'pending';
     try {
@@ -76,7 +77,7 @@ export async function confirmGuestEmail(db:SupabaseClient,row:Guest,sender:Sende
 export async function notifyNyeGuest(db:SupabaseClient,code:string):Promise<MailStatus> {
   if(process.env.VERCEL_ENV!=='production') return 'outside_window';
   try {
-    const {data,error}=await db.from('event_guest_list_entries').select('id,name,email,created_at,edited_at')
+    const {data,error}=await db.from('event_guest_list_entries').select('id,name,email,created_at,edited_at,party_size')
       .eq('event_id',newYearsEve.id).eq('id',code).is('cancelled_at',null).abortSignal(AbortSignal.timeout(2000)).maybeSingle();
     if(error || !data) return 'pending';
     return await confirmGuestEmail(db,data);
@@ -92,7 +93,7 @@ export async function confirmationAdmin(req:VercelRequest,res:VercelResponse,db:
   try {
     const {data:event,error:eventError}=await db.from('events').select('id,event_date').eq('id',newYearsEve.id).maybeSingle();
     if(eventError||event?.event_date!==newYearsEve.date) {console.warn('NYE confirmation event verification unavailable');throw Error('Event unavailable');}
-    const {data, count, error}=await db.from('event_guest_list_entries').select('id,name,email,created_at,edited_at',{count:'exact'})
+    const {data, count, error}=await db.from('event_guest_list_entries').select('id,name,email,created_at,edited_at,party_size',{count:'exact'})
       .eq('event_id',newYearsEve.id).is('cancelled_at',null).gte('created_at',new Date(CONFIRMATION_START).toISOString()).order('created_at',{ascending:true}).limit(MAX_ROWS+1);
     if(error||!data||count==null||count!==data.length||count>MAX_ROWS) {console.warn('NYE confirmation audience verification unavailable'); throw Error('Incomplete audience');}
     const parsed=z.array(guestSchema).safeParse(data);if(!parsed.success) throw Error('Invalid audience');
