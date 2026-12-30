@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router";
 import { useAuth, useAuthHeader } from "@/lib/AuthContext";
 import NyeGuestList from "@/react-app/components/NyeGuestList";
 
@@ -24,7 +25,7 @@ export default function NyeEventAdmin() {
           <button className="min-h-11 rounded bg-amber-300 px-4 py-2 text-black font-bold" onClick={()=>void signIn()}>Continue with Google</button>
           {error&&<p role="alert" className="mt-2 text-rose-200">{error}</p>}
         </section>:authHeader?
-        <><p className="mb-4 text-sm text-gray-300">Private event workspace · Guest access is checked by the server. Only authorized NYE staff can see guest records.</p><NyeGuestList authHeader={authHeader}/></>:
+        <><Link to="/event-admin/nye/gate" className="mb-4 inline-flex min-h-12 items-center rounded-lg bg-amber-300 px-4 font-bold text-black">Open NYE Gate</Link><p className="mb-4 text-sm text-gray-300">Private event workspace · Guest access is checked by the server. Only authorized NYE staff can see guest records.</p><NyeGuestList authHeader={authHeader}/></>:
         <p role="alert">Session unavailable. Sign out and sign in again.</p>}
     </div>
   </main>;

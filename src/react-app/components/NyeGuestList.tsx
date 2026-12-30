@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import { RefreshCw, Search } from "lucide-react";
 import { nyeAdmissionCopy } from "@/shared/holiday-events";
 import NyeTableReservation from "@/react-app/components/NyeTableReservation";
@@ -76,6 +77,7 @@ export default function NyeGuestList({ authHeader }: { authHeader: string }) {
           <h3 id="nye-guest-list-heading" className="font-heading text-2xl text-amber-200">NYE Gate RSVP Lookup</h3>
           <p className="mt-1 text-sm text-gray-300">Dec 31 · {nyeAdmissionCopy}. Admit only the confirmed party size; groups arrive together.</p>
         </div>
+        <Link to="/event-admin/nye/gate" className="inline-flex min-h-11 items-center rounded bg-amber-300 px-3 py-2 text-sm font-bold text-black">Open gate check-in</Link>
         <button type="button" onClick={() => search(query)} className="inline-flex min-h-11 items-center gap-2 rounded border border-white/30 px-3 py-2 text-sm text-white">
           <RefreshCw size={16} aria-hidden="true" /> Refresh
         </button>

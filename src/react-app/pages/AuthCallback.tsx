@@ -18,9 +18,9 @@ export default function AuthCallback() {
       }
 
       // Redirect to membership page after successful auth
-      const nyeReturn=sessionStorage.getItem("ilhh:post-auth-event-admin")==="nye";
+      const nyeReturn=sessionStorage.getItem("ilhh:post-auth-event-admin");
       sessionStorage.removeItem("ilhh:post-auth-event-admin");
-      navigate(nyeReturn?"/event-admin/nye":"/membership");
+      navigate(nyeReturn==="nye-gate"?"/event-admin/nye/gate":nyeReturn==="nye"?"/event-admin/nye":"/membership");
     };
 
     handleAuthCallback();
