@@ -40,13 +40,14 @@ test('provider accepted receipt permanently prevents re-send; no raw guest field
   assert.equal(await confirmGuestEmail(db,g,sender),'accepted');assert.equal(await confirmGuestEmail(db,g,sender),'accepted');assert.equal(calls,1);
   assert.deepEqual(db.receipts,[{receipt_key:receiptKey(g.id),event_id:51}]);assert.ok(!JSON.stringify(db.receipts).includes(g.email));assert.ok(!JSON.stringify(db.receipts).includes(g.id));
 }));
-test('failed or skipped provider, timeout, receipt failure and ledger error never claim acceptance',doTest(async()=>{
+test('provider failure is pending; accepted sends with bookkeeping failure are distinguished',doTest(async()=>{
   for(const sender of [async()=>({skipped:true}),async()=>({skipped:false,error:{message:'synthetic'}}),async()=>({skipped:false,data:{}}),async()=>{throw Error('timeout')}]) {
     const db=dbMock();assert.equal(await confirmGuestEmail(db,g,sender),'pending');assert.equal(db.receipts.length,0);
   }
   let calls=0;const fn=async()=>{calls++;return good()};
-  assert.equal(await confirmGuestEmail(dbMock({failReceipt:true}),g,fn),'pending');assert.equal(calls,0);
-  assert.equal(await confirmGuestEmail(dbMock({failInsert:true}),g,fn),'pending');assert.equal(calls,1);
+  assert.equal(await confirmGuestEmail(dbMock({failReceipt:true}),g,fn),'accepted');assert.equal(calls,1);
+  assert.equal(await confirmGuestEmail(dbMock({failInsert:true}),g,fn),'accepted_unrecorded');assert.equal(calls,2);
+  assert.equal(await confirmGuestEmail(dbMock({failReceipt:true}),{...g,created_at:new Date(CONFIRMATION_START-1000).toISOString()},fn),'outside_window');assert.equal(calls,2);
 }));
 test('admin recovery owner-only and bounded, GET never sends, retries use stable key, status omits recipient data',doTest(async()=>{
   const db=dbMock();let calls=0;const sender=async(m)=>{calls++;assert.equal(m.idempotencyKey,confirmationMessage(g).idempotencyKey);return good()};
@@ -56,4 +57,12 @@ test('admin recovery owner-only and bounded, GET never sends, retries use stable
   res=response();await confirmationAdmin({method:'POST',body:{}},res,db,'andremillwood@gmail.com',true,sender);assert.equal(res.code,400);assert.equal(calls,0);
   res=response();await confirmationAdmin({method:'POST',body:{confirm:true}},res,db,'andremillwood@gmail.com',true,sender);assert.deepEqual(res.data,{recovered:1,remaining:0});assert.equal(calls,1);
   res=response();await confirmationAdmin({method:'POST',body:{confirm:true}},res,db,'andremillwood@gmail.com',true,sender);assert.deepEqual(res.data,{recovered:0,remaining:0});assert.equal(calls,1);
+}));
+
+test('receipt store unavailable is honest and does not batch send',doTest(async()=>{
+  const db=dbMock({failReceipt:true});let calls=0;
+  const sender=async()=>{calls++;return good()};
+  let res=response();await confirmationAdmin({method:'GET'},res,db,'andremillwood@gmail.com',true,sender);
+  assert.deepEqual(res.data,{total:1,accepted:null,pending:1,review:0,receiptTracking:false});assert.equal(calls,0);
+  res=response();await confirmationAdmin({method:'POST',body:{confirm:true}},res,db,'andremillwood@gmail.com',true,sender);assert.equal(res.code,503);assert.equal(calls,0);
 }));

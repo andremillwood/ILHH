@@ -359,11 +359,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (!resource || resource === 'stats') {
                 if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
 
-                const [eventsResult, membersResult, rsvpsResult] = await Promise.all([
+                const [eventsResult, membersResult, rsvpsResult, guestListResult, nyeResult] = await Promise.all([
                     supabase.from('events').select('id', { count: 'exact', head: true }),
                     supabase.from('members').select('id', { count: 'exact', head: true }),
                     supabase.from('rsvps').select('id', { count: 'exact', head: true }),
+                    supabase.from('event_guest_list_entries').select('id', { count: 'exact', head: true }),
+                    supabase.from('event_guest_list_entries').select('id', { count: 'exact', head: true }).eq('event_id', newYearsEve.id),
                 ]);
+                const legacyRsvps = rsvpsResult.error || rsvpsResult.count == null ? null : rsvpsResult.count;
+                const guestListRsvps = guestListResult.error || guestListResult.count == null ? null : guestListResult.count;
+                const nyeConfirmedRsvps = nyeResult.error || nyeResult.count == null ? null : nyeResult.count;
                 const [ordersResult, failedOrdersResult, eventSubmissionsResult] = await Promise.all([
                     supabase.from('merch_orders').select('id', { count: 'exact', head: true }),
                     supabase.from('merch_orders').select('id', { count: 'exact', head: true }).eq('status_v2', 'failed'),
@@ -389,7 +394,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 return res.status(200).json({
                     totalEvents: eventsResult.count || 0,
                     totalMembers: membersResult.count || 0,
-                    totalRsvps: rsvpsResult.count || 0,
+                    totalRsvps: legacyRsvps === null || guestListRsvps === null ? null : legacyRsvps + guestListRsvps,
+                    legacyRsvps,
+                    guestListRsvps,
+                    nyeConfirmedRsvps,
                     totalOrders: ordersResult.count || 0,
                     failedOrders: failedOrdersResult.count || 0,
                     pendingEventSubmissions: eventSubmissionsResult.count || 0,

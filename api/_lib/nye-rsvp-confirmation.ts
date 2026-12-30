@@ -15,7 +15,7 @@ const MAX_ROWS = 100;
 const MAX_BATCH = 5;
 const guestSchema = z.object({id:z.string().uuid(),name:z.string().min(2).max(100),email:z.string().email().max(254),created_at:z.string()});
 type Guest = z.infer<typeof guestSchema>;
-export type MailStatus = 'accepted' | 'pending' | 'unavailable' | 'outside_window';
+export type MailStatus = 'accepted' | 'accepted_unrecorded' | 'pending' | 'unavailable' | 'outside_window';
 type Message = Parameters<typeof sendBrandedEmail>[0];
 type Sender = (message: Message) => Promise<Awaited<ReturnType<typeof sendBrandedEmail>>>;
 export function receiptKey(id:string) { return createHash('sha256').update('ilhh-2026-nye-confirmation/'+id).digest('hex'); }
@@ -51,14 +51,20 @@ export async function confirmGuestEmail(db:SupabaseClient,row:Guest,sender:Sende
     const parsed=guestSchema.safeParse(row);
     if(!parsed.success) return 'unavailable';
     const key=receiptKey(row.id);
-    if(await checkReceipt(db,key)) return 'accepted';
+    try { if(await checkReceipt(db,key)) return 'accepted'; }
+    catch { console.warn('NYE confirmation receipt lookup unavailable'); }
     if(!recentGuest(row)) return 'outside_window';
     const result=await sender(confirmationMessage(row));
     if(result.skipped || result.error || typeof result.data?.id!=='string' || !result.data.id) return 'pending';
-    const {error}=await db.from('analytics_events').insert({event_name:RECEIPT_EVENT,properties:{receipt_key:key,event_id:newYearsEve.id}}).abortSignal(AbortSignal.timeout(2000));
-    // If bookkeeping fails, the provider key still blocks replays inside the 23h window.
-    if(error) return 'pending';
-    return 'accepted';
+    try {
+      const {error}=await db.from('analytics_events').insert({event_name:RECEIPT_EVENT,properties:{receipt_key:key,event_id:newYearsEve.id}}).abortSignal(AbortSignal.timeout(2000));
+      if(error) throw Error('Receipt write unavailable');
+      return 'accepted';
+    } catch {
+      // The provider accepted the message; its immutable key blocks replays inside 23h.
+      console.warn('NYE confirmation receipt write unavailable');
+      return 'accepted_unrecorded';
+    }
   } catch { return 'pending'; }
 }
 export async function notifyNyeGuest(db:SupabaseClient,code:string):Promise<MailStatus> {
@@ -79,15 +85,20 @@ export async function confirmationAdmin(req:VercelRequest,res:VercelResponse,db:
   if(req.method!=='GET'&&req.method!=='POST') return res.status(405).json({error:'Method not allowed'});
   try {
     const {data:event,error:eventError}=await db.from('events').select('id,event_date').eq('id',newYearsEve.id).maybeSingle();
-    if(eventError||event?.event_date!==newYearsEve.date) throw Error('Event unavailable');
+    if(eventError||event?.event_date!==newYearsEve.date) {console.warn('NYE confirmation event verification unavailable');throw Error('Event unavailable');}
     const {data, count, error}=await db.from('event_guest_list_entries').select('id,name,email,created_at',{count:'exact'})
       .eq('event_id',newYearsEve.id).gte('created_at',new Date(CONFIRMATION_START).toISOString()).order('created_at',{ascending:true}).limit(MAX_ROWS+1);
-    if(error||!data||count==null||count!==data.length||count>MAX_ROWS) throw Error('Incomplete audience');
+    if(error||!data||count==null||count!==data.length||count>MAX_ROWS) {console.warn('NYE confirmation audience verification unavailable'); throw Error('Incomplete audience');}
     const parsed=z.array(guestSchema).safeParse(data);if(!parsed.success) throw Error('Invalid audience');
     const rows=parsed.data;
     const {data:receipts,error:receiptError}=await db.from('analytics_events').select('properties').eq('event_name',RECEIPT_EVENT)
       .gte('created_at',new Date(CONFIRMATION_START).toISOString()).limit(MAX_ROWS*4);
-    if(receiptError||!receipts||receipts.length>=MAX_ROWS*4) throw Error('Receipts unavailable');
+    if(receiptError||!receipts||receipts.length>=MAX_ROWS*4) {
+      console.warn('NYE confirmation receipt tracking unavailable');
+      if(req.method==='GET') return res.status(200).json({total:rows.length,accepted:null,pending:rows.filter(r=>recentGuest(r)).length,review:rows.filter(r=>!recentGuest(r)).length,receiptTracking:false});
+      // No unbounded recovery or claim of accepted sums without the durable receipt store.
+      return res.status(503).json({error:'Receipt tracking unavailable; review provider status before recovery.'});
+    }
     const accepted=new Set(receipts.map(r=>r.properties?.receipt_key));
     const missing=rows.filter(r=>!accepted.has(receiptKey(r.id)));
     const eligible=missing.filter(r=>recentGuest(r));

@@ -37,7 +37,7 @@ export default function HolidayAdmission() {
       }
       if (!response.ok || typeof data?.confirmationCode !== "string") throw new Error(data?.error || "Unable to join right now.");
       setCode(data.confirmationCode);
-      setMailStatus(data.guestEmail === "accepted" ? "Your confirmation email was sent. Check your inbox or spam folder." : "Your reservation is confirmed. Save the code below even if your email takes longer.");
+      setMailStatus((data.guestEmail === "accepted" || data.guestEmail === "accepted_unrecorded") ? "Your confirmation email was sent. Check your inbox or spam folder." : "Your reservation is confirmed. Save the code below even if your email takes longer.");
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : "Unable to join right now.");
     } finally {

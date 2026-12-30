@@ -444,7 +444,7 @@ export default function Admin() {
   const authHeader = useAuthHeader();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<string>(() => new URLSearchParams(window.location.search).get("tab") === "rsvps" ? "rsvps" : "overview");
-  const [stats, setStats] = useState({ totalEvents: 0, totalMembers: 0, totalRsvps: 0, totalOrders: 0, failedOrders: 0, pendingEventSubmissions: 0, totalCreatorProfiles: 0, pendingCreatorProfiles: 0, totalPlaylists: 0, pendingPlaylistSuggestions: 0 });
+  const [stats, setStats] = useState({ totalEvents: 0, totalMembers: 0, totalRsvps: null as number | null, legacyRsvps: null as number | null, guestListRsvps: null as number | null, nyeConfirmedRsvps: null as number | null, totalOrders: 0, failedOrders: 0, pendingEventSubmissions: 0, totalCreatorProfiles: 0, pendingCreatorProfiles: 0, totalPlaylists: 0, pendingPlaylistSuggestions: 0 });
 
   // Data states
   const [events, setEvents] = useState<Event[]>([]);
@@ -505,12 +505,11 @@ export default function Admin() {
   useEffect(() => {
     if (!isPending && !user) {
       navigate("/");
-    } else if (user && authHeader) {
-      fetchStats();
     }
   }, [user, isPending, navigate, authHeader]);
 
   useEffect(() => {
+    if (authHeader && activeTab === "overview") fetchStats();
     if (authHeader && activeTab === "events") fetchEvents();
     if (authHeader && activeTab === "articles") fetchArticles();
     if (authHeader && activeTab === "mixtapes") fetchMixtapes();
@@ -870,8 +869,15 @@ export default function Admin() {
                     <p className="text-white text-3xl font-display">{stats.totalMembers}</p>
                   </div>
                   <div className="border-l-2 border-neon-red pl-4">
-                    <p className="text-neon-red font-heading text-sm uppercase mb-2">Total RSVPs</p>
-                    <p className="text-white text-3xl font-display">{stats.totalRsvps}</p>
+                    <p className="text-neon-red font-heading text-sm uppercase mb-2">Total RSVP records</p>
+                    <p className="text-white text-3xl font-display">{stats.totalRsvps ?? "—"}</p>
+                    <p className="text-xs text-gray-300 mt-1">{stats.legacyRsvps ?? "—"} legacy · {stats.guestListRsvps ?? "—"} guest-list records</p>
+                    <p className="text-xs text-gray-400">Records, not unique people.</p>
+                  </div>
+                  <div className="border-l-2 border-neon-red pl-4">
+                    <p className="text-neon-red font-heading text-sm uppercase mb-2">NYE Confirmed</p>
+                    <p className="text-white text-3xl font-display">{stats.nyeConfirmedRsvps ?? "—"}</p>
+                    <button type="button" onClick={() => setActiveTab("rsvps")} className="mt-1 text-xs font-semibold text-amber-200 underline">Open NYE guest list</button>
                   </div>
                   <div className="border-l-2 border-neon-red pl-4">
                     <p className="text-neon-red font-heading text-sm uppercase mb-2">Orders</p>

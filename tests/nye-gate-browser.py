@@ -43,6 +43,8 @@ def mock(route):
             assert len(payload["flyer"])==3300488
             route.fulfill(json={"accepted":2,"eligible":2,"remaining":0,"stopped":None});return
         route.fulfill(json={"campaign":"ilhh-nye-2026-guest-update-v1","total":2,"eligible":2,"excluded":0,"digest":"fixture-digest","subject":"Approved NYE guest update","body":"Free before 10 p.m. with RSVP","from":"ILHH Events","replyTo":"andremillwood@gmail.com"});return
+    if req.url==host+"/api/admin":
+        route.fulfill(json={"totalEvents":10,"totalMembers":20,"totalRsvps":45,"legacyRsvps":18,"guestListRsvps":27,"nyeConfirmedRsvps":27});return
     if req.url.startswith(host+"/api/admin"):
         if "resource=nye_reservations" in req.url:
             assert req.headers.get("authorization","").startswith("Bearer ")
@@ -68,6 +70,13 @@ with sync_playwright() as p:
         page.goto(host+"/admin?tab=rsvps")
         expect(page.get_by_role("heading",name="NYE Gate RSVP Lookup")).to_be_visible(timeout=15000)
         expect(page.get_by_text("Free before 10 p.m. with confirmed RSVP",exact=False)).to_be_visible()
+        expect(page.get_by_text("Showing 100 of 101",exact=False)).to_be_visible()
+        page.get_by_role("button",name="Overview",exact=True).click()
+        expect(page.get_by_text("Total RSVP records",exact=True)).to_be_visible()
+        expect(page.get_by_text("45",exact=True)).to_be_visible()
+        expect(page.get_by_text("18 legacy · 27 guest-list records",exact=True)).to_be_visible()
+        expect(page.get_by_text("NYE Confirmed",exact=True)).to_be_visible()
+        page.get_by_role("button",name="Open NYE guest list",exact=True).click()
         expect(page.get_by_text("Showing 100 of 101",exact=False)).to_be_visible()
         search=page.get_by_role("searchbox",name="Find a guest")
         for q in ["jane gate","guest@example.test",target["id"]]:
