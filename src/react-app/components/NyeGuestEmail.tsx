@@ -41,7 +41,7 @@ export default function NyeGuestEmail({authHeader}: {authHeader:string}) {
   return <section className="mb-6 rounded-lg border border-white/20 bg-black/40 p-4" aria-label="NYE guest email">
     <button type="button" className="min-h-11 font-heading text-amber-200" onClick={()=>{setOpen(!open);if(!open&&!preview) void review()}} aria-expanded={open}>Email confirmed NYE guests</button>
     {open&&<div className="space-y-3">
-      <p className="text-sm text-gray-300">One-time event update. No guest email addresses displayed. Ends Dec 30, 6 p.m.</p>
+      <p className="text-sm text-gray-300">One-time event update for earlier guests only. New guests receive their own confirmation. Ends Dec 30, 6 p.m.</p>
       {error&&<p role="alert" className="text-sm text-amber-200">{error}</p>}
       {preview&&<>
         <p className="text-white font-bold">{preview.eligible} eligible confirmed guests ({preview.excluded} excluded)</p>

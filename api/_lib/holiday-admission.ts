@@ -6,6 +6,7 @@ import { newYearsEve } from '../../src/shared/holiday-events.js';
 import { enforceRateLimit } from './rate-limit.js';
 import { emailSenders, sendBrandedEmail } from './email.js';
 import { SUPERADMIN_EMAILS } from './admin-accounts.js';
+import { notifyNyeGuest } from './nye-rsvp-confirmation.js';
 
 const RequestSchema = z.object({
     name: z.string().trim().min(2).max(100),
@@ -86,8 +87,8 @@ export async function holidayAdmission(req: VercelRequest, res: VercelResponse, 
         if (result?.outcome === 'full') return res.status(409).json({ state: 'full', error: 'The RSVP list is full.' });
         if (result?.outcome === 'unconfirmed') return res.status(409).json({ error: 'A new spot could not be confirmed. If you already have a confirmation, keep the original code.' });
         if (result?.outcome !== 'confirmed' || !result.confirmation_code) throw new Error('Unexpected guest-list result');
-        await notifyNyeAdmins(supabase, result.confirmation_code);
-        return res.status(200).json({ confirmationCode: result.confirmation_code });
+        const [guestEmail] = await Promise.all([notifyNyeGuest(supabase, result.confirmation_code), notifyNyeAdmins(supabase, result.confirmation_code)]);
+        return res.status(200).json({ confirmationCode: result.confirmation_code, guestEmail });
     } catch (error) {
         console.error('Holiday admission unavailable:', error instanceof Error ? error.message : 'Request failed');
         if (req.method === 'GET') return res.status(200).json({ guestListState: 'closed', checkoutUrl: null });

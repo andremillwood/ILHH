@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { emailSenders } from './email.js';
 import { newYearsEve } from '../../src/shared/holiday-events.js';
+import { CONFIRMATION_START } from './nye-rsvp-confirmation.js';
 
 export const CAMPAIGN = 'ilhh-nye-2026-guest-update-v1';
 export const OWNER_EMAIL = 'andremillwood@gmail.com';
@@ -51,7 +52,7 @@ async function getAudience(supabase: SupabaseClient) {
     const { data: event, error: eventError } = await supabase.from('events').select('id,event_date').eq('id', newYearsEve.id).maybeSingle();
     if (eventError || event?.event_date !== newYearsEve.date) throw new Error('Event not verified');
     const { data, count, error } = await supabase.from('event_guest_list_entries').select('email', { count: 'exact' })
-        .eq('event_id', newYearsEve.id).order('email', { ascending: true }).limit(MAX_RECIPIENTS + 1);
+        .eq('event_id', newYearsEve.id).lt('created_at', new Date(CONFIRMATION_START).toISOString()).order('email', { ascending: true }).limit(MAX_RECIPIENTS + 1);
     if (error || count == null) throw new Error('Guest count unavailable');
     if (count > MAX_RECIPIENTS) return { tooMany: true as const, total: count };
     if (!data || data.length !== count) throw new Error('Incomplete guest list');

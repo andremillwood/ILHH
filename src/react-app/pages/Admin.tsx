@@ -5,6 +5,7 @@ import { Settings, Calendar, Users, FileText, Music, Image, Gift, Plus, Trash2, 
 import Navigation from "@/react-app/components/Navigation";
 import { nyeAdmissionCopy } from "@/shared/holiday-events";
 import NyeGuestEmail from "@/react-app/components/NyeGuestEmail";
+import NyeRsvpConfirmationStatus from "@/react-app/components/NyeRsvpConfirmationStatus";
 
 interface Event {
   id: number;
@@ -940,7 +941,7 @@ export default function Admin() {
               <div>
                 <h2 className="font-display text-4xl text-white mb-8">RSVP Submissions</h2>
                 {authHeader && <NyeGuestList authHeader={authHeader} />}
-                {authHeader && user.email?.toLowerCase() === "andremillwood@gmail.com" && <NyeGuestEmail authHeader={authHeader} />}
+                {authHeader && user.email?.toLowerCase() === "andremillwood@gmail.com" && <><NyeRsvpConfirmationStatus authHeader={authHeader} /><NyeGuestEmail authHeader={authHeader} /></>}
                 <h3 className="mb-4 font-heading text-xl text-white">Other event RSVPs</h3>
                 <div className="space-y-4">
                   {rsvps.map(rsvp => (

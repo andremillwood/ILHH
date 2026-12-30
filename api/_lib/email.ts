@@ -22,6 +22,7 @@ type SendEmailInput = {
     from?: string;
     idempotencyKey?: string;
     signal?: AbortSignal;
+    redactProviderErrors?: boolean;
 };
 
 const brand = {
@@ -187,7 +188,7 @@ export async function sendBrandedEmail(input: SendEmailInput) {
 
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-        console.error('Resend email failed:', data);
+        console.error('Resend email failed:', input.redactProviderErrors ? response.status : data);
         return { skipped: false, error: data };
     }
 

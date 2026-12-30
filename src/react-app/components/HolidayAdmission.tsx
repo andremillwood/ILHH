@@ -5,6 +5,7 @@ export default function HolidayAdmission() {
   const [status, setStatus] = useState<"open" | "full" | "closed" | null>(null);
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState("");
+  const [mailStatus, setMailStatus] = useState("");
   const requestKey = useRef<string | null>(null);
   const [error, setError] = useState("");
 
@@ -36,6 +37,7 @@ export default function HolidayAdmission() {
       }
       if (!response.ok || typeof data?.confirmationCode !== "string") throw new Error(data?.error || "Unable to join right now.");
       setCode(data.confirmationCode);
+      setMailStatus(data.guestEmail === "accepted" ? "Your confirmation email was sent. Check your inbox or spam folder." : "Your reservation is confirmed. Save the code below even if your email takes longer.");
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : "Unable to join right now.");
     } finally {
@@ -51,6 +53,7 @@ export default function HolidayAdmission() {
         {status === "open" && !code && <p className="mb-3 text-sm text-gray-300">Online reservations close December 31 at 6 p.m. Jamaica time, or once all spots are taken.</p>}
         {code ? <div role="status" className="space-y-2 text-sm text-white">
           <p className="font-heading">Your spot is reserved for one person. {nyeAdmissionCopy}.</p>
+          {mailStatus && <p>{mailStatus}</p>}
           <p>Save this confirmation code for the door:</p>
           <code className="block break-all">{code}</code>
         </div>

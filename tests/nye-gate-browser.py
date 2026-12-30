@@ -28,8 +28,14 @@ def mock(route):
     if req.url.startswith(host+"/api/rsvps?action=nye"):
         if req.method=="POST":
             assert req.post_data_json["email"]=="guest@example.test"
-            route.fulfill(json={"confirmationCode":target["id"]});return
+            route.fulfill(json={"confirmationCode":target["id"],"guestEmail":"accepted"});return
         route.fulfill(json={"guestListState":"open","checkoutUrl":None});return
+    if req.url.startswith(host+"/api/admin?resource=nye_rsvp_confirmations"):
+        if req.method=="POST":
+            assert req.post_data_json["confirm"] is True
+            calls.append("confirmed-retry")
+            route.fulfill(json={"recovered":1,"remaining":0});return
+        route.fulfill(json={"total":1,"accepted":1 if "confirmed-retry" in calls else 0,"pending":0 if "confirmed-retry" in calls else 1,"review":0});return
     if req.url.startswith(host+"/api/admin?resource=nye_guest_email"):
         if req.method=="POST":
             payload=req.post_data_json
@@ -89,12 +95,18 @@ with sync_playwright() as p:
     page.get_by_role("button",name="Reserve my spot").click()
     expect(page.get_by_text("Your spot is reserved for one person.",exact=False)).to_contain_text("Free before 10 p.m.")
     expect(page.get_by_text(target["id"],exact=True)).to_be_visible()
+    expect(page.get_by_text("Your confirmation email was sent.",exact=False)).to_be_visible()
     print("PASS public RSVP form and confirmation copy (synthetic only)")
     context=browser.new_context(viewport={"width":390,"height":844})
     page=context.new_page();page.route("**/*",mock)
     owner_session={**session,"user":{**user,"email":"andremillwood@gmail.com"}}
     page.add_init_script(f"localStorage.setItem('sb-synthetic-auth-token', {json.dumps(json.dumps(owner_session))});")
     page.goto(host+"/admin?tab=rsvps")
+    page.get_by_role("button",name="Check email status").click()
+    expect(page.get_by_text("0 of 1 provider accepted",exact=False)).to_be_visible()
+    page.get_by_role("button",name="Retry up to 5 pending emails").click()
+    expect(page.get_by_text("1 of 1 provider accepted",exact=False)).to_be_visible()
+    print("PASS owner-only confirmation recovery (synthetic only)")
     page.get_by_role("button",name="Email confirmed NYE guests").click()
     expect(page.get_by_text("2 eligible confirmed guests",exact=False)).to_be_visible()
     expect(page.get_by_role("button",name="Send approved email")).to_be_disabled()
