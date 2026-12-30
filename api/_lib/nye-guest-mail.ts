@@ -52,7 +52,7 @@ async function getAudience(supabase: SupabaseClient) {
     const { data: event, error: eventError } = await supabase.from('events').select('id,event_date').eq('id', newYearsEve.id).maybeSingle();
     if (eventError || event?.event_date !== newYearsEve.date) throw new Error('Event not verified');
     const { data, count, error } = await supabase.from('event_guest_list_entries').select('email', { count: 'exact' })
-        .eq('event_id', newYearsEve.id).lt('created_at', new Date(CONFIRMATION_START).toISOString()).order('email', { ascending: true }).limit(MAX_RECIPIENTS + 1);
+        .eq('event_id', newYearsEve.id).is('cancelled_at',null).is('edited_at',null).lt('created_at', new Date(CONFIRMATION_START).toISOString()).order('email', { ascending: true }).limit(MAX_RECIPIENTS + 1);
     if (error || count == null) throw new Error('Guest count unavailable');
     if (count > MAX_RECIPIENTS) return { tooMany: true as const, total: count };
     if (!data || data.length !== count) throw new Error('Incomplete guest list');
@@ -93,6 +93,12 @@ export async function campaignHandler(req: VercelRequest, res: VercelResponse, s
         let stopped: string | null = null;
         for (const email of audience.emails) {
             if (!activeCampaign(process.env.VERCEL_ENV)) { stopped = 'campaign_closed'; break; }
+            // Recheck the active exact address immediately before sending; an edited/cancelled guest
+            // should not be emailed automatically from a previously loaded audience.
+            const {data:active,error:activeError}=await supabase.from('event_guest_list_entries').select('id')
+                .eq('event_id',newYearsEve.id).eq('email',email).is('cancelled_at',null).is('edited_at',null)
+                .lt('created_at',new Date(CONFIRMATION_START).toISOString()).maybeSingle();
+            if(activeError||!active){stopped='audience_changed';break;}
             const result = await sender({email,flyer:req.body.flyer});
             if (!result.ok) { stopped = result.reason || 'provider_unconfirmed'; break; }
             accepted++;

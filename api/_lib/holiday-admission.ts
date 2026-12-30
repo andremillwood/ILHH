@@ -19,7 +19,7 @@ async function notifyNyeAdmins(supabase: SupabaseClient, code: string) {
     try {
         // Resend deduplicates keys for 24h. Only recent confirmations can trigger an alert.
         const { data, error } = await supabase.from('event_guest_list_entries').select('name,created_at')
-            .eq('event_id', newYearsEve.id).eq('id', code).abortSignal(AbortSignal.timeout(1800)).maybeSingle();
+            .eq('event_id', newYearsEve.id).eq('id', code).is('cancelled_at',null).is('edited_at',null).abortSignal(AbortSignal.timeout(1800)).maybeSingle();
         if (error) throw error;
         const age = Date.now() - Date.parse(data?.created_at || '');
         if (!Number.isFinite(age) || age < -60000 || age > 30 * 60 * 1000) return;
@@ -68,7 +68,7 @@ export async function holidayAdmission(req: VercelRequest, res: VercelResponse, 
             let guestListState: 'closed' | 'full' | 'open' = 'closed';
             if (setup?.guest_list_enabled && Date.parse(setup.guest_list_closes_at) > Date.now()) {
                 const { count, error: countError } = await supabase.from('event_guest_list_entries')
-                    .select('id', { count: 'exact', head: true }).eq('event_id', newYearsEve.id);
+                    .select('id', { count: 'exact', head: true }).eq('event_id', newYearsEve.id).is('cancelled_at',null);
                 if (countError || count == null) throw countError || new Error('Guest count unavailable');
                 guestListState = count >= setup.guest_limit ? 'full' : 'open';
             }

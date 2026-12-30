@@ -34,7 +34,7 @@ test('provider request is individual, with correct attachment, exact reply addre
   });assert.equal(calls,1);assert.deepEqual(result,{ok:true});delete process.env.RESEND_API_KEY;
 });
 function mockDb(rows, {count=rows.length,eventDate='2026-12-31'}={}) {
-  return {from(table){const chain={select(){return chain},eq(k,v){assert.ok(k==='id'||k==='event_id');assert.equal(v,51);return chain},lt(k,v){assert.equal(k,'created_at');assert.equal(v,'2026-12-30T01:14:39.000Z');return chain},order(){return chain},maybeSingle:async()=>({data:{id:51,event_date:eventDate},error:null}),limit:async()=>({data:rows,count,error:null})};assert.ok(table==='events'||table==='event_guest_list_entries');return chain;}};
+  return {from(table){const chain={select(){return chain},eq(k,v){assert.ok(k==='id'||k==='event_id'||k==='email');if(k!=='email')assert.equal(v,51);return chain},lt(k,v){assert.equal(k,'created_at');assert.equal(v,'2026-12-30T01:14:39.000Z');return chain},is(k,v){assert.ok(k==='cancelled_at'||k==='edited_at');assert.equal(v,null);return chain},order(){return chain},maybeSingle:async()=>({data:{id:51,event_date:eventDate},error:null}),limit:async()=>({data:rows,count,error:null})};assert.ok(table==='events'||table==='event_guest_list_entries');return chain;}};
 }
 function response() {return {code:0,data:null,headers:{},setHeader(k,v){this.headers[k]=v},status(c){this.code=c;return this},json(o){this.data=o;return this}}}
 test('campaign owner and production guards, exact audience/attachment only, quota stops further sends',async()=>{

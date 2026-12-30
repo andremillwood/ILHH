@@ -11,13 +11,16 @@ export default function AuthCallback() {
       const { error } = await supabase.auth.getSession();
 
       if (error) {
+        sessionStorage.removeItem("ilhh:post-auth-event-admin");
         console.error("Auth callback error:", error);
         navigate("/");
         return;
       }
 
       // Redirect to membership page after successful auth
-      navigate("/membership");
+      const nyeReturn=sessionStorage.getItem("ilhh:post-auth-event-admin")==="nye";
+      sessionStorage.removeItem("ilhh:post-auth-event-admin");
+      navigate(nyeReturn?"/event-admin/nye":"/membership");
     };
 
     handleAuthCallback();

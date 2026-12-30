@@ -8,12 +8,12 @@ import { emailSenders, sendBrandedEmail } from './email.js';
 // The existing guest update covered 27 confirmed recipients before this transition.
 export const CONFIRMATION_START = Date.parse('2026-12-30T01:14:39Z');
 export const CONFIRMATION_END = Date.parse('2027-01-01T03:00:00Z'); // admission deadline, 10 p.m. Jamaica
-export const RECEIPT_EVENT = 'nye_rsvp_confirmation_accepted';
+export const RECEIPT_TABLE = 'nye_rsvp_confirmation_receipts';
 const RETRY_WINDOW = 23 * 60 * 60 * 1000;
 const OWNER = 'andremillwood@gmail.com';
 const MAX_ROWS = 100;
 const MAX_BATCH = 5;
-const guestSchema = z.object({id:z.string().uuid(),name:z.string().min(2).max(100),email:z.string().email().max(254),created_at:z.string()});
+const guestSchema = z.object({id:z.string().uuid(),name:z.string().min(2).max(100),email:z.string().email().max(254),created_at:z.string(),edited_at:z.string().nullable().optional()});
 type Guest = z.infer<typeof guestSchema>;
 export type MailStatus = 'accepted' | 'accepted_unrecorded' | 'pending' | 'unavailable' | 'outside_window';
 type Message = Parameters<typeof sendBrandedEmail>[0];
@@ -22,7 +22,7 @@ export function receiptKey(id:string) { return createHash('sha256').update('ilhh
 export function recentGuest(row:Guest, now=Date.now(), env=process.env.VERCEL_ENV) {
   const created=Date.parse(row.created_at);
   return env==='production' && now>=CONFIRMATION_START && now<CONFIRMATION_END &&
-      Number.isFinite(created) && created>=CONFIRMATION_START && created<=now && now-created<RETRY_WINDOW &&
+      !row.edited_at && Number.isFinite(created) && created>=CONFIRMATION_START && created<=now && now-created<RETRY_WINDOW &&
       !/@(?:example\.(?:com|net|org)|localhost)$|\.(?:test|invalid|localhost)$/i.test(row.email);
 }
 export function confirmationMessage(row:Guest):Message {
@@ -39,8 +39,8 @@ export function confirmationMessage(row:Guest):Message {
   };
 }
 async function checkReceipt(db:SupabaseClient,key:string) {
-  const {data,error}=await db.from('analytics_events').select('id').eq('event_name',RECEIPT_EVENT)
-      .eq('properties->>receipt_key',key).limit(1).abortSignal(AbortSignal.timeout(2000));
+  const {data,error}=await db.from(RECEIPT_TABLE).select('receipt_key').eq('event_id',newYearsEve.id)
+      .eq('receipt_key',key).limit(1).abortSignal(AbortSignal.timeout(2000));
   if(error) throw Error('Receipt lookup unavailable');
   return Boolean(data?.length);
 }
@@ -50,15 +50,21 @@ export async function confirmGuestEmail(db:SupabaseClient,row:Guest,sender:Sende
     if(process.env.VERCEL_ENV!=='production') return 'outside_window';
     const parsed=guestSchema.safeParse(row);
     if(!parsed.success) return 'unavailable';
+    // A prior receipt remains historical proof, but does not prove mail to corrected contact details.
+    if(row.edited_at) return 'outside_window';
     const key=receiptKey(row.id);
     try { if(await checkReceipt(db,key)) return 'accepted'; }
-    catch { console.warn('NYE confirmation receipt lookup unavailable'); }
+    catch { console.warn('NYE confirmation receipt lookup unavailable'); return 'pending'; }
     if(!recentGuest(row)) return 'outside_window';
+    const {data: current,error: currentError}=await db.from('event_guest_list_entries')
+      .select('id,name,email,created_at,edited_at').eq('event_id',newYearsEve.id).eq('id',row.id)
+      .is('cancelled_at',null).is('edited_at',null).maybeSingle();
+    if(currentError||!current||current.email!==row.email||current.name!==row.name||!recentGuest(current)) return 'pending';
     const result=await sender(confirmationMessage(row));
-    if(result.skipped || result.error || typeof result.data?.id!=='string' || !result.data.id) return 'pending';
+    if(result.skipped || result.error || typeof result.data?.id!=='string' || !result.data.id || result.data.id.length>200) return 'pending';
     try {
-      const {error}=await db.from('analytics_events').insert({event_name:RECEIPT_EVENT,properties:{receipt_key:key,event_id:newYearsEve.id}}).abortSignal(AbortSignal.timeout(2000));
-      if(error) throw Error('Receipt write unavailable');
+      const {error}=await db.from(RECEIPT_TABLE).insert({receipt_key:key,event_id:newYearsEve.id,provider_message_id:result.data.id}).abortSignal(AbortSignal.timeout(2000));
+      if(error && !(await checkReceipt(db,key))) throw Error('Receipt write unavailable');
       return 'accepted';
     } catch {
       // The provider accepted the message; its immutable key blocks replays inside 23h.
@@ -70,8 +76,8 @@ export async function confirmGuestEmail(db:SupabaseClient,row:Guest,sender:Sende
 export async function notifyNyeGuest(db:SupabaseClient,code:string):Promise<MailStatus> {
   if(process.env.VERCEL_ENV!=='production') return 'outside_window';
   try {
-    const {data,error}=await db.from('event_guest_list_entries').select('id,name,email,created_at')
-      .eq('event_id',newYearsEve.id).eq('id',code).abortSignal(AbortSignal.timeout(2000)).maybeSingle();
+    const {data,error}=await db.from('event_guest_list_entries').select('id,name,email,created_at,edited_at')
+      .eq('event_id',newYearsEve.id).eq('id',code).is('cancelled_at',null).abortSignal(AbortSignal.timeout(2000)).maybeSingle();
     if(error || !data) return 'pending';
     return await confirmGuestEmail(db,data);
   } catch {return 'pending';}
@@ -86,21 +92,21 @@ export async function confirmationAdmin(req:VercelRequest,res:VercelResponse,db:
   try {
     const {data:event,error:eventError}=await db.from('events').select('id,event_date').eq('id',newYearsEve.id).maybeSingle();
     if(eventError||event?.event_date!==newYearsEve.date) {console.warn('NYE confirmation event verification unavailable');throw Error('Event unavailable');}
-    const {data, count, error}=await db.from('event_guest_list_entries').select('id,name,email,created_at',{count:'exact'})
-      .eq('event_id',newYearsEve.id).gte('created_at',new Date(CONFIRMATION_START).toISOString()).order('created_at',{ascending:true}).limit(MAX_ROWS+1);
+    const {data, count, error}=await db.from('event_guest_list_entries').select('id,name,email,created_at,edited_at',{count:'exact'})
+      .eq('event_id',newYearsEve.id).is('cancelled_at',null).gte('created_at',new Date(CONFIRMATION_START).toISOString()).order('created_at',{ascending:true}).limit(MAX_ROWS+1);
     if(error||!data||count==null||count!==data.length||count>MAX_ROWS) {console.warn('NYE confirmation audience verification unavailable'); throw Error('Incomplete audience');}
     const parsed=z.array(guestSchema).safeParse(data);if(!parsed.success) throw Error('Invalid audience');
     const rows=parsed.data;
-    const {data:receipts,error:receiptError}=await db.from('analytics_events').select('properties').eq('event_name',RECEIPT_EVENT)
-      .gte('created_at',new Date(CONFIRMATION_START).toISOString()).limit(MAX_ROWS*4);
+    const {data:receipts,error:receiptError}=await db.from(RECEIPT_TABLE).select('receipt_key').eq('event_id',newYearsEve.id)
+      .gte('accepted_at',new Date(CONFIRMATION_START).toISOString()).limit(MAX_ROWS*4);
     if(receiptError||!receipts||receipts.length>=MAX_ROWS*4) {
       console.warn('NYE confirmation receipt tracking unavailable');
       if(req.method==='GET') return res.status(200).json({total:rows.length,accepted:null,pending:rows.filter(r=>recentGuest(r)).length,review:rows.filter(r=>!recentGuest(r)).length,receiptTracking:false});
       // No unbounded recovery or claim of accepted sums without the durable receipt store.
       return res.status(503).json({error:'Receipt tracking unavailable; review provider status before recovery.'});
     }
-    const accepted=new Set(receipts.map(r=>r.properties?.receipt_key));
-    const missing=rows.filter(r=>!accepted.has(receiptKey(r.id)));
+    const accepted=new Set(receipts.map(r=>r.receipt_key));
+    const missing=rows.filter(r=>Boolean(r.edited_at)||!accepted.has(receiptKey(r.id)));
     const eligible=missing.filter(r=>recentGuest(r));
     if(req.method==='GET') return res.status(200).json({total:rows.length,accepted:rows.length-missing.length,pending:eligible.length,review:missing.length-eligible.length});
     if(req.body?.confirm!==true) return res.status(400).json({error:'Confirm retry of outstanding recent confirmations'});

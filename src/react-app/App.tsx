@@ -27,6 +27,7 @@ import ProfilesPage from "@/react-app/pages/Profiles";
 import ProfileDetailPage from "@/react-app/pages/ProfileDetail";
 import SubmitEventPage from "@/react-app/pages/SubmitEvent";
 import AdminPage from "@/react-app/pages/Admin";
+import NyeEventAdmin from "@/react-app/pages/NyeEventAdmin";
 import AdminRequestPage from "@/react-app/pages/AdminRequest";
 import OrderStatusPage from "@/react-app/pages/OrderStatus";
 import PolicyPage from "@/react-app/pages/Policy";
@@ -89,6 +90,7 @@ export default function App() {
             <Route path="/policy/:policySlug" element={<PolicyPage />} />
             <Route path="/support" element={<SupportPage />} />
             <Route path="/admin" element={<AdminPage />} />
+            <Route path="/event-admin/nye" element={<NyeEventAdmin />} />
             <Route path="/admin-request" element={<AdminRequestPage />} />
             <Route path="/admin/request" element={<AdminRequestPage />} />
           </Routes>

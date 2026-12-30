@@ -3,7 +3,7 @@ import { useAuth, useAuthHeader } from "@/lib/AuthContext";
 import { useNavigate } from "react-router";
 import { Settings, Calendar, Users, FileText, Music, Image, Gift, Plus, Trash2, Edit, Save, X, Loader2, ShoppingBag, ClipboardList, Mail, BarChart3, LifeBuoy, RefreshCw, BadgeCheck, UserPlus, Headphones, Search, Filter, SlidersHorizontal, ArrowUpDown, Radio } from "lucide-react";
 import Navigation from "@/react-app/components/Navigation";
-import { nyeAdmissionCopy } from "@/shared/holiday-events";
+import NyeGuestList from "@/react-app/components/NyeGuestList";
 import NyeGuestEmail from "@/react-app/components/NyeGuestEmail";
 import NyeRsvpConfirmationStatus from "@/react-app/components/NyeRsvpConfirmationStatus";
 
@@ -138,91 +138,6 @@ interface SupportRequest {
   message: string;
   status: string;
   created_at: string;
-}
-
-function NyeGuestList({ authHeader }: { authHeader: string }) {
-  const [state, setState] = useState<{ reservations: Array<{ id: string; name: string; created_at: string }>; total: number } | null>(null);
-  const [error, setError] = useState(false);
-  const [version, setVersion] = useState(0);
-  const [input, setInput] = useState("");
-  const [query, setQuery] = useState("");
-
-  useEffect(() => {
-    const abort = new AbortController();
-    setState(null);
-    setError(false);
-    fetch("/api/admin?resource=nye_reservations", {
-      headers: { Authorization: authHeader, ...(query ? { "Content-Type": "application/json" } : {}) },
-      method: query ? "POST" : "GET",
-      ...(query ? { body: JSON.stringify({ query }) } : {}),
-      signal: abort.signal, cache: "no-store",
-    }).then((res) => {
-      if (!res.ok) throw new Error("Guest list unavailable");
-      return res.json();
-    }).then((data) => {
-      if (abort.signal.aborted) return;
-      if (!Array.isArray(data.reservations) || !Number.isInteger(data.total)) throw new Error("Guest list unavailable");
-      setState(data);
-    }).catch(() => { if (!abort.signal.aborted) setError(true); });
-    return () => abort.abort();
-  }, [authHeader, query, version]);
-
-  function search(value: string) {
-    // Immediately hide previous results so they cannot be mistaken for the next guest.
-    setState(null);
-    setError(false);
-    setQuery(value.trim());
-    setVersion(v => v + 1);
-  }
-
-  return (
-    <section aria-labelledby="nye-guest-list-heading" className="mb-8 rounded-lg border border-amber-300/40 bg-black/50 p-4 sm:p-5">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 id="nye-guest-list-heading" className="font-heading text-2xl text-amber-200">NYE Gate RSVP Lookup</h3>
-          <p className="mt-1 text-sm text-gray-300">Dec 31 · {nyeAdmissionCopy}.</p>
-        </div>
-        <button type="button" onClick={() => search(query)} className="inline-flex min-h-11 items-center gap-2 rounded border border-white/30 px-3 py-2 text-sm text-white">
-          <RefreshCw size={16} aria-hidden="true" /> Refresh
-        </button>
-      </div>
-      <form role="search" aria-label="Find a confirmed NYE RSVP" className="mb-4" onSubmit={(e) => { e.preventDefault(); if (input.trim().length >= 2) search(input); }}>
-        <label htmlFor="nye-guest-search" className="mb-2 block text-sm font-bold text-white">Find a guest</label>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <div className="flex min-w-0 flex-1 items-center gap-2 rounded border border-white/30 bg-black px-3 focus-within:border-amber-300">
-            <Search size={18} className="shrink-0 text-amber-200" aria-hidden="true" />
-            <input id="nye-guest-search" type="search" inputMode="search" enterKeyHint="search"
-              autoComplete="off" spellCheck={false} maxLength={254} value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="Name, email or confirmation code"
-              className="min-h-11 w-full min-w-0 bg-transparent text-base text-white outline-none placeholder:text-gray-400" />
-          </div>
-          <div className="flex gap-2">
-            <button type="submit" disabled={input.trim().length < 2} className="min-h-11 flex-1 rounded bg-amber-300 px-4 py-2 font-bold text-black disabled:opacity-40 sm:flex-none">Search</button>
-            <button type="button" onClick={() => { setInput(""); search(""); document.getElementById("nye-guest-search")?.focus(); }} className="min-h-11 rounded border border-white/30 px-4 py-2 text-white">Clear</button>
-          </div>
-        </div>
-      </form>
-      {input.trim() !== query ? <p role="status" className="text-sm text-gray-300">Enter a guest’s details and tap Search.</p>
-        : error ? <p role="alert" className="text-amber-200">Could not verify the list. Check your connection and tap Refresh.</p>
-        : !state ? <p role="status">Checking NYE reservations…</p>
-        : <>
-          <p aria-live="polite" className="mb-3 text-sm text-gray-300">{state.total} {query ? "matching" : "confirmed"} {state.total === 1 ? "reservation" : "reservations"}</p>
-          {state.total > state.reservations.length && <p className="mb-3 text-sm text-amber-200">Showing {state.reservations.length} of {state.total}. Search by name, email or code to find any confirmed RSVP.</p>}
-          {state.reservations.length === 0 ? <p className="py-4 text-white">{query ? "No matching confirmed RSVP. Check the spelling, email or confirmation code." : "No NYE reservations yet."}</p> : (
-            <ul className="divide-y divide-white/15" aria-label="Confirmed reservations">
-              {state.reservations.map(({ id, name, created_at }) => (
-                <li key={id} className="grid gap-1 py-3 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]">
-                  <span className="min-w-0 break-words font-bold text-white"><span className="mb-1 block text-xs font-semibold text-emerald-300">RSVP confirmed</span>{name}</span>
-                  <code className="break-all text-gray-200" title="Confirmation code">{id}</code>
-                  <time dateTime={created_at} className="text-gray-400">{new Date(created_at).toLocaleString("en-JM", { timeZone: "America/Jamaica" })}</time>
-                </li>
-              ))}
-            </ul>
-          )}
-        </>}
-    </section>
-  );
 }
 
 interface AdminRsvp {

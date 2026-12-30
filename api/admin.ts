@@ -6,7 +6,9 @@ import { syncPrintfulOrderStatus, logOrderEvent } from './_lib/orders.js';
 import { syncPrintfulProducts } from './_lib/printful-sync.js';
 import { SUPERADMIN_EMAILS } from './_lib/admin-accounts.js';
 import { newYearsEve } from '../src/shared/holiday-events.js';
-import { parseGuestLookup, applyGuestLookup } from './_lib/nye-guest-lookup.js';
+import { nyeRsvpManagement } from './_lib/nye-rsvp-management.js';
+import { canManageNyeTables, tableReservationsAdmin } from './_lib/nye-table-reservations.js';
+import { canManageNye, isReservedNyeStaff } from './_lib/nye-staff-access.js';
 import { campaignHandler } from './_lib/nye-guest-mail.js';
 import { confirmationAdmin } from './_lib/nye-rsvp-confirmation.js';
 
@@ -278,6 +280,8 @@ async function isAdmin(authHeader: string): Promise<boolean> {
     const user = await getAuthenticatedUser(authHeader);
     const email = user?.email?.toLowerCase();
     if (!user || !email) return false;
+    // Event staff never inherit generic site administration, even if a mutable member profile says admin.
+    if (isReservedNyeStaff(user) && !SUPERADMIN_EMAILS.includes(email)) return false;
     if (ADMIN_EMAILS.includes(email) || SUPERADMIN_EMAILS.includes(email)) return true;
 
     const { supabaseUrl, supabaseServiceKey } = getKeys();
@@ -322,6 +326,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     try {
+        if (req.query.resource === 'nye_table_reservations') {
+            res.setHeader('Cache-Control', 'private, no-store');
+            const actor = await getAuthenticatedUser(authHeader);
+            if (!canManageNyeTables(actor)) return res.status(403).json({ error: 'Verified event administrator required' });
+            const { supabaseUrl, supabaseServiceKey } = getKeys();
+            const supabase = createClient(supabaseUrl, supabaseServiceKey, { auth: { persistSession: false } });
+            return tableReservationsAdmin(req, res, supabase, actor);
+        }
+        if (req.query.resource === 'nye_reservations') {
+            res.setHeader('Cache-Control', 'private, no-store');
+            const actor = await getAuthenticatedUser(authHeader);
+            if (!canManageNye(actor)) return res.status(403).json({ error: 'Verified NYE event staff required' });
+            const { supabaseUrl, supabaseServiceKey } = getKeys();
+            const supabase = createClient(supabaseUrl, supabaseServiceKey, { auth: { persistSession: false } });
+            return nyeRsvpManagement(req, res, supabase, actor);
+        }
         if (req.query.resource === 'nye_guest_email' || req.query.resource === 'nye_rsvp_confirmations') {
             res.setHeader('Cache-Control', 'private, no-store');
             const actor = await getAuthenticatedUser(authHeader);
@@ -363,8 +383,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     supabase.from('events').select('id', { count: 'exact', head: true }),
                     supabase.from('members').select('id', { count: 'exact', head: true }),
                     supabase.from('rsvps').select('id', { count: 'exact', head: true }),
-                    supabase.from('event_guest_list_entries').select('id', { count: 'exact', head: true }),
-                    supabase.from('event_guest_list_entries').select('id', { count: 'exact', head: true }).eq('event_id', newYearsEve.id),
+                    supabase.from('event_guest_list_entries').select('id', { count: 'exact', head: true }).is('cancelled_at', null),
+                    supabase.from('event_guest_list_entries').select('id', { count: 'exact', head: true }).eq('event_id', newYearsEve.id).is('cancelled_at', null),
                 ]);
                 const legacyRsvps = rsvpsResult.error || rsvpsResult.count == null ? null : rsvpsResult.count;
                 const guestListRsvps = guestListResult.error || guestListResult.count == null ? null : guestListResult.count;
@@ -756,21 +776,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     await logOrderEvent(supabase, order.id, 'manual_order_update', 'Admin updated order status/tracking.', 'info', parseResult.data);
                     return res.status(200).json(order);
                 }
-            }
-
-            if (resource === 'nye_reservations') {
-                res.setHeader('Cache-Control', 'private, no-store');
-                if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
-                const lookup = req.method === 'POST' ? parseGuestLookup(req.body?.query) : null;
-                if (req.method === 'POST' && !lookup) return res.status(400).json({ error: 'Enter a name, email or confirmation code.' });
-                const base = supabase.from('event_guest_list_entries')
-                    .select('id,name,created_at', { count: 'exact' })
-                    .eq('event_id', newYearsEve.id);
-                // Apply the search before the existing result limit. Never expose email or request keys.
-                const query = lookup ? applyGuestLookup(base, lookup) : base;
-                const { data, count, error } = await query.order('created_at', { ascending: true }).limit(100);
-                if (error || count === null) throw error || new Error('Guest count unavailable');
-                return res.status(200).json({ reservations: data || [], total: count });
             }
 
             if (resource === 'rsvps') {
