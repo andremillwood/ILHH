@@ -30,6 +30,13 @@ def mock(route):
             assert req.post_data_json["email"]=="guest@example.test"
             route.fulfill(json={"confirmationCode":target["id"]});return
         route.fulfill(json={"guestListState":"open","checkoutUrl":None});return
+    if req.url.startswith(host+"/api/admin?resource=nye_guest_email"):
+        if req.method=="POST":
+            payload=req.post_data_json
+            assert payload["count"]==2 and payload["confirm"] is True and payload["digest"]=="fixture-digest"
+            assert len(payload["flyer"])==3300488
+            route.fulfill(json={"accepted":2,"eligible":2,"remaining":0,"stopped":None});return
+        route.fulfill(json={"campaign":"ilhh-nye-2026-guest-update-v1","total":2,"eligible":2,"excluded":0,"digest":"fixture-digest","subject":"Approved NYE guest update","body":"Free before 10 p.m. with RSVP","from":"ILHH Events","replyTo":"andremillwood@gmail.com"});return
     if req.url.startswith(host+"/api/admin"):
         if "resource=nye_reservations" in req.url:
             assert req.headers.get("authorization","").startswith("Bearer ")
@@ -83,5 +90,19 @@ with sync_playwright() as p:
     expect(page.get_by_text("Your spot is reserved for one person.",exact=False)).to_contain_text("Free before 10 p.m.")
     expect(page.get_by_text(target["id"],exact=True)).to_be_visible()
     print("PASS public RSVP form and confirmation copy (synthetic only)")
+    context=browser.new_context(viewport={"width":390,"height":844})
+    page=context.new_page();page.route("**/*",mock)
+    owner_session={**session,"user":{**user,"email":"andremillwood@gmail.com"}}
+    page.add_init_script(f"localStorage.setItem('sb-synthetic-auth-token', {json.dumps(json.dumps(owner_session))});")
+    page.goto(host+"/admin?tab=rsvps")
+    page.get_by_role("button",name="Email confirmed NYE guests").click()
+    expect(page.get_by_text("2 eligible confirmed guests",exact=False)).to_be_visible()
+    expect(page.get_by_role("button",name="Send approved email")).to_be_disabled()
+    page.get_by_label("Exact approved Gatsby flyer").set_input_files(os.environ["NYE_FLYER_PATH"])
+    page.get_by_role("checkbox").check()
+    page.get_by_role("button",name="Send approved email").click()
+    expect(page.get_by_text("Provider accepted or previously accepted 2 of 2",exact=False)).to_be_visible()
+    expect(page.get_by_role("button",name="Send approved email")).to_be_disabled()
+    print("PASS owner-only campaign review, original attachment and synthetic provider acceptance")
     browser.close()
 server.shutdown()

@@ -7,6 +7,7 @@ import { syncPrintfulProducts } from './_lib/printful-sync.js';
 import { SUPERADMIN_EMAILS } from './_lib/admin-accounts.js';
 import { newYearsEve } from '../src/shared/holiday-events.js';
 import { parseGuestLookup, applyGuestLookup } from './_lib/nye-guest-lookup.js';
+import { campaignHandler } from './_lib/nye-guest-mail.js';
 
 const ADMIN_EMAILS = (process.env.ADMIN_NOTIFY_EMAILS || 'andremillwood@gmail.com,frankgriz@gmail.com,admin@ilovehiphopja.com')
     .split(',')
@@ -320,6 +321,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     try {
+        if (req.query.resource === 'nye_guest_email') {
+            res.setHeader('Cache-Control', 'private, no-store');
+            const actor = await getAuthenticatedUser(authHeader);
+            if (!actor || actor.email?.toLowerCase() !== 'andremillwood@gmail.com' || !actor.email_confirmed_at) {
+                return res.status(403).json({ error: 'Owner access required' });
+            }
+            const { supabaseUrl, supabaseServiceKey } = getKeys();
+            const supabase = createClient(supabaseUrl, supabaseServiceKey, { auth: { persistSession: false } });
+            return campaignHandler(req, res, supabase, actor.email, Boolean(actor.email_confirmed_at));
+        }
         if (process.env.CRON_SECRET && authHeader === `Bearer ${process.env.CRON_SECRET}`) {
             const { supabaseUrl, supabaseServiceKey } = getKeys();
             const supabase = createClient(supabaseUrl, supabaseServiceKey, {
