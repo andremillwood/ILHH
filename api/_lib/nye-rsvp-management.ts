@@ -3,7 +3,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { z } from 'zod';
 import { newYearsEve } from '../../src/shared/holiday-events.js';
 import { applyGuestLookup, parseGuestLookup } from './nye-guest-lookup.js';
-import { canManageNye, canCorrectNyeContact, type NyeActor } from './nye-staff-access.js';
+import { canManageNye, canCorrectNyeContact, canExportNyeRsvp, type NyeActor } from './nye-staff-access.js';
 
 const common={guestId:z.string().uuid(),expectedRevision:z.number().int().min(1).max(100000)};
 const editName=z.string().trim().min(2).max(100).refine(v=>!/[\u0000-\u001f\u007f-\u009f]/.test(v));
@@ -30,7 +30,7 @@ export async function nyeRsvpManagement(req:VercelRequest,res:VercelResponse,db:
             // No guest email or original request key is returned.
             const capacity = lookup ? null : await db.rpc('nye_guest_capacity');
             const attendeeTotal=capacity&&!capacity.error&&Array.isArray(capacity.data)&&Number.isInteger(capacity.data[0]?.attendees)?capacity.data[0].attendees:null;
-            return res.status(200).json({reservations:data||[],total:count,attendeeTotal,canCorrectContact:canCorrectNyeContact(actor)});
+            return res.status(200).json({reservations:data||[],total:count,attendeeTotal,canCorrectContact:canCorrectNyeContact(actor),canExportRsvp:canExportNyeRsvp(actor)});
         }
         const parsed=actionSchema.safeParse(req.body);
         if(!parsed.success||!actor) return res.status(400).json({error:'Invalid reservation revision or correction'});

@@ -3,13 +3,14 @@ import { Link } from "react-router";
 import { RefreshCw, Search } from "lucide-react";
 import { nyeAdmissionCopy } from "@/shared/holiday-events";
 import NyeTableReservation from "@/react-app/components/NyeTableReservation";
-import NyeRsvpControls from "@/react-app/components/NyeRsvpControls";
+import NyeRsvpControls, { NyeStaffRsvpExport } from "@/react-app/components/NyeRsvpControls";
 
 export default function NyeGuestList({ authHeader }: { authHeader: string }) {
-  const [state, setState] = useState<{ reservations: Array<{ id: string; name: string; created_at: string; revision:number; edited_at:string|null; party_size?:number }>; total: number; attendeeTotal?:number|null; canCorrectContact?:boolean } | null>(null);
+  const [state, setState] = useState<{ reservations: Array<{ id: string; name: string; created_at: string; revision:number; edited_at:string|null; party_size?:number }>; total: number; attendeeTotal?:number|null; canCorrectContact?:boolean; canExportRsvp?:boolean } | null>(null);
   const [error, setError] = useState(false);
   const [denied,setDenied]=useState(false);
   const [ownerHeader,setOwnerHeader]=useState<string|null>(null);
+  const [exportHeader,setExportHeader]=useState<string|null>(null);
   const [version, setVersion] = useState(0);
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
@@ -52,13 +53,14 @@ export default function NyeGuestList({ authHeader }: { authHeader: string }) {
       ...(query ? { body: JSON.stringify({ query }) } : {}),
       signal: abort.signal, cache: "no-store",
     }).then((res) => {
-      if(res.status===403){setOwnerHeader(null);setDenied(true);throw new Error("Access denied");}
+      if(res.status===403){setOwnerHeader(null);setExportHeader(null);setDenied(true);throw new Error("Access denied");}
       if (!res.ok) throw new Error("Guest list unavailable");
       return res.json();
     }).then((data) => {
       if (abort.signal.aborted) return;
       if (!Array.isArray(data.reservations) || !Number.isInteger(data.total)) throw new Error("Guest list unavailable");
       setOwnerHeader(data.canCorrectContact===true?authHeader:null);
+      setExportHeader(data.canExportRsvp===true?authHeader:null);
       setState(data);
     }).catch(() => { if (!abort.signal.aborted) setError(true); });
     return () => abort.abort();
@@ -86,6 +88,7 @@ export default function NyeGuestList({ authHeader }: { authHeader: string }) {
         </button>
       </div>
       {ownerHeader===authHeader&&<NyeRsvpControls key={authHeader} authHeader={authHeader} onChanged={()=>search(query)}/>}
+      {ownerHeader!==authHeader&&exportHeader===authHeader&&<NyeStaffRsvpExport key={authHeader} authHeader={authHeader}/>}
       <form role="search" aria-label="Find a confirmed NYE RSVP" className="mb-4" onSubmit={(e) => { e.preventDefault(); if (input.trim().length >= 2) search(input); }}>
         <label htmlFor="nye-guest-search" className="mb-2 block text-sm font-bold text-white">Find a guest</label>
         <div className="flex flex-col gap-2 sm:flex-row">

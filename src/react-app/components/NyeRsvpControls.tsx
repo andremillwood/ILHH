@@ -17,7 +17,7 @@ function download(name:string,content:string,mime:string){
 function downloadList(data:PrintList,format:"html"|"csv"){
  if(!Array.isArray(data.rows)||data.rows.length!==data.reservations||data.rows.reduce((n,r)=>n+r.partySize,0)!==data.attendees)throw Error("The full list could not be verified.");
  if(format==="csv"){download("ILHH-NYE-guest-list.csv","\uFEFFGuest name,Party size,Checked in\r\n"+data.rows.map(r=>csvCell(r.name)+","+r.partySize+",").join("\r\n"),"text/csv;charset=utf-8");return;}
- download("ILHH-NYE-print-guest-list.html",`<!doctype html><html lang="en"><meta charset="utf-8"><title>ILHH NYE guest list</title><style>body{font:14px Arial,sans-serif;margin:24px;color:#111}h1{font-size:24px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #777;padding:9px;text-align:left}tr{break-inside:avoid}thead{display:table-header-group}td:last-child{width:24%}@page{size:A4;margin:15mm}@media print{body{margin:0}}</style><h1>I Luv Hip Hop · NYE guest list</h1><p>Dec 31, 2026 · Dulcé Lounge · ${data.reservations} reservations · ${data.attendees} people</p><p>Private gate copy · Snapshot: ${escapeHtml(jamaica(data.asOf))} Jamaica time. Verify against live gate records before admitting anyone. Complimentary RSVP entry closes at 10 p.m.; J$2,000 per person thereafter.</p><table><thead><tr><th>#</th><th>Guest name</th><th>People</th><th>Checked in / notes</th></tr></thead><tbody>${data.rows.map((r,i)=>`<tr><td>${i+1}</td><td>${escapeHtml(r.name)}</td><td>${r.partySize}</td><td></td></tr>`).join("")}</tbody></table></html>`,"text/html;charset=utf-8");
+ download("ILHH-NYE-print-guest-list.html",`<!doctype html><html lang="en"><meta charset="utf-8"><title>ILHH NYE guest list</title><style>body{font:14px Arial,sans-serif;margin:24px;color:#111}h1{font-size:24px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #777;padding:9px;text-align:left}tr{break-inside:avoid}thead{display:table-header-group}td:last-child{width:24%}@page{size:A4;margin:15mm}@media print{body{margin:0}}</style><h1>I Luv Hip Hop · NYE guest list</h1><p>Dec 31, 2026 · Dulcé Lounge · ${data.reservations} reservations · ${data.attendees} people</p><p>Private gate copy · Snapshot: ${escapeHtml(jamaica(data.asOf))} Jamaica time. Verify against live gate records before admitting anyone. Complimentary RSVP entry closes at 10 p.m.; J$2,000 per person thereafter.</p><table><thead><tr><th>#</th><th>Guest name</th><th>People</th><th>Checked in / notes</th></tr></thead><tbody>${data.rows.map((r,i)=>`<tr><td>${i+1}</td><td>${escapeHtml(r.name)}</td><td>${r.partySize}</td><td>&#9744;</td></tr>`).join("")}</tbody></table></html>`,"text/html;charset=utf-8");
 }
 export default function NyeRsvpControls({authHeader,onChanged}:{authHeader:string;onChanged:()=>void}){
  const [settings,setSettings]=useState<Settings|null>(null),[limit,setLimit]=useState(""),[cutoff,setCutoff]=useState(""),[enabled,setEnabled]=useState(false);
@@ -84,5 +84,30 @@ export default function NyeRsvpControls({authHeader,onChanged}:{authHeader:strin
    {receipt&&<div role="status" className="rounded border border-emerald-400/40 p-3 text-sm"><strong>Confirmed {receipt.people} {receipt.people===1?"person":"people"}</strong><p className="break-all">Code: {receipt.code}</p><p>No automatic email sent.</p><button className={button} type="button" onClick={()=>setReceipt(null)}>Dismiss code</button></div>}
   </form>}
   {message&&<p role="status" className="text-emerald-200 text-sm">{message}</p>}{error&&<p role="alert" className="text-rose-200 text-sm">{error}</p>}
+ </section>;
+}
+
+// This component is deliberately export-only. The API checks the exact current event grant
+// on every request, including expiry and revocation; it does not load owner settings.
+export function NyeStaffRsvpExport({authHeader}:{authHeader:string}){
+ const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState("");
+ const lock=useRef(false);
+ async function exportList(format:"html"|"csv"){
+  if(lock.current)return;
+  lock.current=true;setBusy(true);setNotice("");setError("");
+  try{
+   const response=await fetch(endpoint,{method:"POST",headers:{Authorization:authHeader,"Content-Type":"application/json"},body:JSON.stringify({action:"export"}),cache:"no-store"});
+   const data=await response.json();
+   if(!response.ok)throw Error(typeof data.error==="string"?data.error:"Could not verify the guest list.");
+   downloadList(data,format);
+   setNotice(format==="html"?"Printable list downloaded. Open the HTML file and print.":"Guest list CSV downloaded.");
+  }catch(e){setError(e instanceof Error?e.message:"Could not verify the download. Refresh and check your access.");}
+  finally{lock.current=false;setBusy(false);}
+ }
+ return <section aria-label="NYE staff guest list export" className="mb-5 space-y-3 rounded-lg border border-amber-300/40 p-4">
+  <h4 className="text-xl font-bold text-amber-200">Print the NYE guest list</h4>
+  <p className="text-sm text-gray-300">Event-only access until 2 a.m. Jamaica, Jan 1. Names and party sizes only. Keep the gate copy private.</p>
+  <div className="flex flex-wrap gap-2"><button className={button} disabled={busy} onClick={()=>void exportList("html")}>Download printable guest list</button><button className={button} disabled={busy} onClick={()=>void exportList("csv")}>Download CSV</button></div>
+  {notice&&<p role="status" className="text-emerald-200 text-sm">{notice}</p>}{error&&<p role="alert" className="text-rose-200 text-sm">{error}</p>}
  </section>;
 }

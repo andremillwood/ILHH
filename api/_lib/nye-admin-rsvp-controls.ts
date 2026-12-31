@@ -1,7 +1,7 @@
 import type { VercelRequest,VercelResponse } from '@vercel/node';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
-import { canCorrectNyeContact,type NyeActor } from './nye-staff-access.js';
+import { canCorrectNyeContact,canExportNyeRsvp,type NyeActor } from './nye-staff-access.js';
 const cutoff=z.string().datetime({offset:true});
 const action=z.discriminatedUnion('action',[
  z.object({action:z.literal('configure'),expectedLimit:z.number().int().min(0).max(5000),expectedEnabled:z.boolean(),expectedCutoff:cutoff.nullable(),limit:z.number().int().min(1).max(5000),enabled:z.boolean(),cutoff,confirmed:z.literal(true)}).strict(),
@@ -13,12 +13,13 @@ const snapshot=z.object({guest_limit:z.number().int().min(0).max(5000),guest_lis
 const one=(rows:unknown)=>Array.isArray(rows)&&rows.length===1?rows[0]:null;
 export async function nyeAdminRsvpControls(req:VercelRequest,res:VercelResponse,db:SupabaseClient,actor:NyeActor|null){
  res.setHeader('Cache-Control','private, no-store');
- if(!actor||!canCorrectNyeContact(actor))return res.status(403).json({error:'Verified event owner access required'});
+ if(!actor||!canExportNyeRsvp(actor))return res.status(403).json({error:'Verified event owner or approved NYE export staff access required'});
  if(req.method!=='GET'&&req.method!=='POST')return res.status(405).json({error:'Method not allowed'});
  try {
   const body=req.method==='POST'?action.safeParse(req.body):null;
   if(body&&!body.success)return res.status(400).json({error:'Invalid or unconfirmed RSVP action.'});
   const change=body?.success?body.data:null;
+  if(!canCorrectNyeContact(actor)&&change?.action!=='export')return res.status(403).json({error:'Verified event owner access required for settings and manual entries'});
   if(!change||change.action==='export'){
    const printing=change?.action==='export';
    const {data,error}=await db.rpc('nye_rsvp_admin_snapshot',{p_include_print:printing});

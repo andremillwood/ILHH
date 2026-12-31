@@ -30,3 +30,9 @@ export function canCorrectNyeContact(actor:NyeActor|null) {
     return Boolean(actor?.email_confirmed_at && z.string().uuid().safeParse(actor.id).success
         && actor.email?.trim().toLowerCase()===NYE_OWNER_EMAIL);
 }
+
+// Export is a separate least-privilege entitlement, not general owner administration.
+export function canExportNyeRsvp(actor:NyeActor|null,now=Date.now(),env=process.env.NYE_EVENT_STAFF_EMAIL,secondEnv=process.env.NYE_EVENT_SECOND_STAFF_EMAIL) {
+    return canCorrectNyeContact(actor)
+        || (process.env.VERCEL_ENV==='production' && isReservedNyeStaff(actor) && canManageNye(actor,now,env,secondEnv));
+}

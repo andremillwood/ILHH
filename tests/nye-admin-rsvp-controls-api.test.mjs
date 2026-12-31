@@ -29,3 +29,56 @@ test('explicit confirmation, fixed server actor, manual retry, and conflict hand
  await nyeAdminRsvpControls({method:'POST',body:add},res,db,owner);assert.equal(res.code,200);assert.equal(res.data.partySize,2);assert.equal(res.data.confirmationCode,requestKey);assert.deepEqual(db.calls,[{name:'nye_admin_add_rsvp',args:{p_actor_id:owner.id,p_request_key:requestKey,p_name:add.name,p_email:add.email,p_party_size:2}}]);
  for(const outcome of ['duplicate','full','stale','below_booked','closed']){db=dbMock({outcome});res=response();await nyeAdminRsvpControls({method:'POST',body:add},res,db,owner);assert.equal(res.code,409);}
 });
+
+test('exact confirmed NYE staff may only export minimal list during configured production grant',async()=>{
+ const env={...process.env},oldNow=Date.now;
+ const expiry=Date.parse('2027-01-01T07:00:00Z');
+ const printSnap={...snap,print_rows:[{name:'Fixture Guest',partySize:3}]};
+ const {canExportNyeRsvp}=await import('../.tmp/controls-build/api/_lib/nye-staff-access.js');
+ const config={action:'configure',expectedLimit:100,expectedEnabled:true,expectedCutoff:cutoff,limit:110,enabled:true,cutoff:'2027-01-01T01:00:00Z',confirmed:true};
+ const add={action:'add',name:'Fixture Guest',email:'fixture@example.test',partySize:2,requestKey:'2c4e4d1b-65fb-420d-8c09-8f10574d09af',confirmed:true};
+ process.env.VERCEL_ENV='production';
+ process.env.NYE_EVENT_STAFF_EMAIL='events.adminandmanagement@gmail.com';
+ process.env.NYE_EVENT_SECOND_STAFF_EMAIL='tanyathelwell@gmail.com';
+ Date.now=()=>expiry-1;
+ try{
+  for(const email of ['events.adminandmanagement@gmail.com','tanyathelwell@gmail.com']){
+   const actor={...owner,email};
+   assert.equal(canExportNyeRsvp(actor),true);
+   let db=dbMock(printSnap),res=response();
+   await nyeAdminRsvpControls({method:'POST',body:{action:'export'}},res,db,actor);
+   assert.equal(res.code,200);assert.equal(res.headers['Cache-Control'],'private, no-store');
+   assert.deepEqual(Object.keys(res.data).sort(),['asOf','attendees','reservations','rows']);
+   assert.deepEqual(res.data.rows,[{name:'Fixture Guest',partySize:3}]);
+   assert.deepEqual(db.calls,[{name:'nye_rsvp_admin_snapshot',args:{p_include_print:true}}]);
+   db=dbMock(printSnap);
+   for(const req of [{method:'GET'},{method:'POST',body:config},{method:'POST',body:add},{method:'POST',body:{action:'export',eventId:50}}]){
+    res=response();await nyeAdminRsvpControls(req,res,db,actor);assert.ok([400,403].includes(res.code));assert.equal(db.calls.length,0);
+   }
+   for(const denied of [{...actor,email_confirmed_at:null},{...actor,id:'invalid'}, {...actor,email:'random-admin@example.test',member_role:'admin'}]){
+    db=dbMock(printSnap);res=response();await nyeAdminRsvpControls({method:'POST',body:{action:'export'}},res,db,denied);assert.equal(res.code,403);assert.equal(db.calls.length,0);
+   }
+   Date.now=()=>expiry;
+   db=dbMock(printSnap);res=response();await nyeAdminRsvpControls({method:'POST',body:{action:'export'}},res,db,actor);assert.equal(res.code,403);assert.equal(db.calls.length,0);
+   Date.now=()=>expiry-1;
+  }
+  for(const [key,email] of [['NYE_EVENT_STAFF_EMAIL','events.adminandmanagement@gmail.com'],['NYE_EVENT_SECOND_STAFF_EMAIL','tanyathelwell@gmail.com']]){
+   const previous=process.env[key];delete process.env[key];
+   const db=dbMock(printSnap),res=response();
+   await nyeAdminRsvpControls({method:'POST',body:{action:'export'}},res,db,{...owner,email});assert.equal(res.code,403);assert.equal(db.calls.length,0);
+   process.env[key]=previous;
+  }
+  for(const email of ['frankgriz@gmail.com','admin@ilovehiphopja.com']){
+   const db=dbMock(printSnap),res=response();
+   await nyeAdminRsvpControls({method:'POST',body:{action:'export'}},res,db,{...owner,email});assert.equal(res.code,403);assert.equal(db.calls.length,0);
+  }
+  process.env.VERCEL_ENV='preview';
+  for(const email of ['events.adminandmanagement@gmail.com','tanyathelwell@gmail.com']){
+   const db=dbMock(printSnap),res=response();await nyeAdminRsvpControls({method:'POST',body:{action:'export'}},res,db,{...owner,email});assert.equal(res.code,403);assert.equal(db.calls.length,0);
+  }
+  assert.equal(canExportNyeRsvp(owner),true);
+ }finally{
+  Date.now=oldNow;
+  for(const key of ['VERCEL_ENV','NYE_EVENT_STAFF_EMAIL','NYE_EVENT_SECOND_STAFF_EMAIL']){if(env[key]===undefined)delete process.env[key];else process.env[key]=env[key];}
+ }
+});
