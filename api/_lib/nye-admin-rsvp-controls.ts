@@ -39,11 +39,18 @@ export async function nyeAdminRsvpControls(req:VercelRequest,res:VercelResponse,
     if(!s.print_rows||s.print_rows.length!==s.reservations||s.print_rows.reduce((a,r)=>a+r.partySize,0)!==s.attendees)throw Error('Incomplete list');
     return res.status(200).json({asOf:s.as_of,reservations:s.reservations,attendees:s.attendees,rows:s.print_rows});
    }
-   return res.status(200).json({limit:s.guest_limit,enabled:s.guest_list_enabled,cutoff:s.guest_list_closes_at,attendees:s.attendees,reservations:s.reservations,asOf:s.as_of});
+   let primaryLimit:number|undefined;
+   if(s.guest_limit>100){
+    const limits=await db.rpc('nye_primary_rsvp_limits');
+    const approved=z.object({primary_limit:z.literal(100),people_limit:z.literal(150),cutoff}).safeParse(one(limits.data));
+    if(limits.error||!approved.success||s.guest_limit!==approved.data.people_limit||!s.guest_list_closes_at||Date.parse(s.guest_list_closes_at)>Date.parse(approved.data.cutoff))throw Error('Approved dual capacity unavailable');
+    primaryLimit=approved.data.primary_limit;
+   }
+   return res.status(200).json({limit:s.guest_limit,enabled:s.guest_list_enabled,cutoff:s.guest_list_closes_at,attendees:s.attendees,reservations:s.reservations,asOf:s.as_of,...(primaryLimit?{primaryLimit}:{})});
   }
   const {data,error}=change.action==='configure'?await db.rpc('nye_admin_configure_rsvp',{p_actor_id:actor.id,p_expected_limit:change.expectedLimit,p_expected_enabled:change.expectedEnabled,p_expected_cutoff:change.expectedCutoff,p_limit:change.limit,p_enabled:change.enabled,p_cutoff:change.cutoff}):await db.rpc('nye_admin_add_rsvp',{p_actor_id:actor.id,p_request_key:change.requestKey,p_name:change.name,p_email:change.email,p_party_size:change.partySize});
   const row=one(data);
-  if(error?.code==='23514'&&change.action==='configure'&&change.limit>100)return res.status(409).json({error:'The complimentary allocation cannot exceed 100 while paid priority reservations are enabled or reserved.'});
+  if(error?.code==='23514'&&change.action==='configure'&&change.limit>100)return res.status(409).json({error:'The approved complimentary allocation or cutoff cannot be changed beyond its permitted limit.'});
   if(error?.code==='23505'&&change.action==='add')return res.status(409).json({error:'A reservation already uses these contact details. Search the existing RSVP lists before proceeding.'});
   if(error||!row)throw Error('Operation unavailable');
   if(change.action==='configure'&&['changed','already_current'].includes(row.outcome))return res.status(200).json({outcome:row.outcome});

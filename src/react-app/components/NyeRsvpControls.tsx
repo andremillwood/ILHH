@@ -1,6 +1,6 @@
 import { useCallback,useEffect,useRef,useState } from "react";
 const endpoint="/api/admin?resource=nye_rsvp_controls";
-type Settings={limit:number;enabled:boolean;cutoff:string|null;attendees:number;reservations:number;asOf:string};
+type Settings={primaryLimit?:number;limit:number;enabled:boolean;cutoff:string|null;attendees:number;reservations:number;asOf:string};
 type Row={name:string;partySize:number};
 type PrintList={asOf:string;reservations:number;attendees:number;rows:Row[]};
 type Add={action:"add";name:string;email:string;partySize:number;requestKey:string;confirmed:true};
@@ -52,12 +52,14 @@ export default function NyeRsvpControls({authHeader,onChanged}:{authHeader:strin
    setMessage("RSVP confirmed. No automatic email was sent; give this code to the guest.");await load();onChanged();
   }catch(e){const status=(e as {status?:number})?.status;if(status&&status<500)setPending(null);throw e;}
  }
- const past=settings?Date.parse(settings.asOf)>=Date.parse("2027-01-01T03:00:00Z"):true;
- const currentState=settings?(settings.enabled&&settings.cutoff&&Date.parse(settings.cutoff)>Date.parse(settings.asOf)?settings.attendees>=settings.limit?"Full":"Open":"Closed"):"Unavailable";
- const changeValid=Number.isInteger(Number(limit))&&Number(limit)>=Math.max(1,settings?.attendees??0)&&Number(limit)<=100&&Boolean(cutoff)&&(!enabled||!!settings&&Date.parse(isoCutoff(cutoff))>Date.parse(settings.asOf));
+ const dual=!!settings?.primaryLimit;
+ const past=settings?Date.parse(settings.asOf)>=Date.parse(dual?"2026-12-31T20:00:00Z":"2027-01-01T03:00:00Z"):true;
+ const currentState=settings?(settings.enabled&&settings.cutoff&&Date.parse(settings.cutoff)>Date.parse(settings.asOf)?settings.attendees>=settings.limit||(settings.primaryLimit!==undefined&&settings.reservations>=settings.primaryLimit)?"Full":"Open":"Closed"):"Unavailable";
+ const changeValid=Number.isInteger(Number(limit))&&Number(limit)>=Math.max(1,settings?.attendees??0)&&Number(limit)<=(settings?.limit===150&&dual?150:100)&&(!dual||Number(limit)===settings?.limit)&&Boolean(cutoff)&&(!enabled||!!settings&&Date.parse(isoCutoff(cutoff))>Date.parse(settings.asOf));
  return <section aria-label="NYE RSVP owner controls" className="mb-5 space-y-4 rounded-lg border border-amber-300/40 p-4">
   <div className="flex flex-wrap items-center justify-between gap-2"><div><h4 className="text-xl font-bold text-amber-200">RSVP administration</h4><p className="text-sm text-gray-300">Owner only · NYE event</p></div><button className={button} disabled={busy} onClick={()=>void run(load)}>Refresh settings</button></div>
-  {settings&&<div className="grid grid-cols-2 gap-2 rounded bg-white/5 p-3 sm:grid-cols-4"><div><span className="text-xs text-gray-300">Status</span><p className="font-bold">{currentState}</p></div><div><span className="text-xs text-gray-300">Confirmed people</span><p className="font-bold">{settings.attendees}</p></div><div><span className="text-xs text-gray-300">Capacity</span><p className="font-bold">{settings.limit}</p></div><div><span className="text-xs text-gray-300">Remaining</span><p className="font-bold">{Math.max(0,settings.limit-settings.attendees)}</p></div></div>}
+  {settings&&<div className="grid grid-cols-2 gap-2 rounded bg-white/5 p-3 sm:grid-cols-4"><div><span className="text-xs text-gray-300">Status</span><p className="font-bold">{currentState}</p></div><div><span className="text-xs text-gray-300">Confirmed people</span><p className="font-bold">{settings.attendees}</p></div><div><span className="text-xs text-gray-300">Capacity</span><p className="font-bold">{settings.limit}</p></div><div><span className="text-xs text-gray-300">Remaining people</span><p className="font-bold">{Math.max(0,settings.limit-settings.attendees)}</p></div></div>}
+  {settings&&dual&&<div className="grid grid-cols-3 gap-2 rounded bg-white/5 p-3"><div><span className="text-xs text-gray-300">Direct RSVPs</span><p className="font-bold">{settings.reservations}/{settings.primaryLimit}</p></div><div><span className="text-xs text-gray-300">Plus-ones</span><p className="font-bold">{settings.attendees-settings.reservations}</p></div><div><span className="text-xs text-gray-300">Direct places left</span><p className="font-bold">{Math.max(0,Math.min((settings.primaryLimit??0)-settings.reservations,settings.limit-settings.attendees))}</p></div></div>}
   <div className="flex flex-wrap gap-2"><button className={button} disabled={busy} onClick={()=>void run(async()=>{downloadList(await request({action:"export"}),"html");setMessage("Printable list downloaded. Open the HTML file and print.");})}>Download printable guest list</button><button className={button} disabled={busy} onClick={()=>void run(async()=>{downloadList(await request({action:"export"}),"csv");setMessage("Guest list CSV downloaded.");})}>Download CSV</button></div>
   <p className="text-xs text-gray-300">Above: complimentary RSVP list only. Separate paid priority reservations (not proof of payment):</p>
   <div className="flex flex-wrap gap-2"><button className={button} disabled={busy} onClick={()=>void run(async()=>{downloadList(await request({action:"export_paid"}),"html","paid");setMessage("Paid priority printable list downloaded. Open the HTML file and print.");})}>Download printable paid priority list</button><button className={button} disabled={busy} onClick={()=>void run(async()=>{downloadList(await request({action:"export_paid"}),"csv","paid");setMessage("Paid priority CSV downloaded.");})}>Download paid priority CSV</button></div>
@@ -65,24 +67,24 @@ export default function NyeRsvpControls({authHeader,onChanged}:{authHeader:strin
   {settings&&<form className="space-y-3 border-t border-white/15 pt-4" onSubmit={e=>{e.preventDefault();void run(configure);}}>
    <h5 className="font-bold">Public RSVP settings</h5>
    <div className="grid gap-3 sm:grid-cols-2">
-    <label className="text-sm">Complimentary people capacity<input required className={field} type="number" min={Math.max(1,settings.attendees)} max={100} value={limit} disabled={busy||past} onChange={e=>{setLimit(e.target.value);setAck(false);}}/></label>
-    <label className="text-sm">RSVP cutoff (Jamaica time)<input required className={field} type="datetime-local" min="2026-12-31T00:00" max="2026-12-31T22:00" value={cutoff} disabled={busy||past} onChange={e=>{setCutoff(e.target.value);setAck(false);}}/></label>
+    <label className="text-sm">Complimentary people capacity<input required className={field} type="number" min={Math.max(1,settings.attendees)} max={dual?150:100} value={limit} disabled={busy||past||dual} onChange={e=>{setLimit(e.target.value);setAck(false);}}/></label>
+    <label className="text-sm">RSVP cutoff (Jamaica time)<input required className={field} type="datetime-local" min="2026-12-31T00:00" max={dual?"2026-12-31T15:00":"2026-12-31T22:00"} value={cutoff} disabled={busy||past||dual} onChange={e=>{setCutoff(e.target.value);setAck(false);}}/></label>
    </div>
    <label className="flex gap-2 text-sm"><input type="checkbox" checked={enabled} disabled={busy||past} onChange={e=>{setEnabled(e.target.checked);setAck(false);}}/>Enable public RSVP (uncheck to close; set a future cutoff to reopen)</label>
    <label className="flex gap-2 text-sm"><input type="checkbox" checked={ack} disabled={busy||past} onChange={e=>setAck(e.target.checked)}/>I reviewed the capacity and Jamaica-time cutoff.</label>
    <button className={button} disabled={busy||past||!ack||!changeValid}>Save RSVP settings</button>
-   <p className="text-xs text-gray-300">The complimentary allocation is capped at 100 people alongside the separate 100-person paid priority allocation. Changes do not alter existing confirmed parties or the 10 p.m. complimentary admission deadline.</p>
+   <p className="text-xs text-gray-300">{dual?"Complimentary RSVP: up to 100 direct registrations, 150 total people, or 3 p.m. Jamaica, whichever comes first. Paid priority is separately capped at 100 people. Existing confirmations and the 10 p.m. admission deadline are unchanged.":"The complimentary allocation is capped at 100 people alongside the separate 100-person paid priority allocation. Changes do not alter existing confirmed parties or the 10 p.m. complimentary admission deadline."}</p>
   </form>}
   {settings&&<form className="space-y-3 border-t border-white/15 pt-4" onSubmit={e=>{e.preventDefault();void run(add);}}>
    <h5 className="font-bold">Manually add confirmed RSVP</h5>
-   <p className="text-sm text-gray-300">Works after public RSVP closes, until 10 p.m., within the same complimentary capacity. No email is sent automatically.</p>
+   <p className="text-sm text-gray-300">{dual?"Only while the complimentary RSVP is open, until 3 p.m. or either approved cap is reached. No email is sent automatically.":"Works after public RSVP closes, until 10 p.m., within the same complimentary capacity. No email is sent automatically."}</p>
    <div className="grid gap-3 sm:grid-cols-2">
     <label className="text-sm">Guest's full name<input className={field} required minLength={2} maxLength={100} value={name} disabled={busy||past||!!pending} onChange={e=>{setName(e.target.value);setAddAck(false);}}/></label>
     <label className="text-sm">Guest's email<input className={field} required type="email" maxLength={254} value={email} disabled={busy||past||!!pending} onChange={e=>{setEmail(e.target.value);setAddAck(false);}}/></label>
     <label className="text-sm">Total people including guest<input className={field} required type="number" min={1} max={6} value={party} disabled={busy||past||!!pending} onChange={e=>{setParty(e.target.value);setAddAck(false);}}/></label>
    </div>
    <label className="flex gap-2 text-sm"><input type="checkbox" checked={addAck} disabled={busy||past||!!pending} onChange={e=>setAddAck(e.target.checked)}/>I confirm these guest details and will communicate the confirmation directly.</label>
-   <button className={button} disabled={busy||(!pending&&(past||!addAck||Number(party)>Math.max(0,settings.limit-settings.attendees)))}>{pending?"Retry same entry":"Confirm manual RSVP"}</button>
+   <button className={button} disabled={busy||(!pending&&(past||!addAck||(dual&&currentState!=="Open")||Number(party)>Math.max(0,settings.limit-settings.attendees)))}>{pending?"Retry same entry":"Confirm manual RSVP"}</button>
    {pending&&<p className="text-amber-200 text-sm">The previous result is uncertain. Retry this exact entry or check the guest list before refreshing the page.</p>}
    {receipt&&<div role="status" className="rounded border border-emerald-400/40 p-3 text-sm"><strong>Confirmed {receipt.people} {receipt.people===1?"person":"people"}</strong><p className="break-all">Code: {receipt.code}</p><p>No automatic email sent.</p><button className={button} type="button" onClick={()=>setReceipt(null)}>Dismiss code</button></div>}
   </form>}

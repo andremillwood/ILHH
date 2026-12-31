@@ -82,3 +82,11 @@ test('exact confirmed NYE staff may only export minimal list during configured p
   for(const key of ['VERCEL_ENV','NYE_EVENT_STAFF_EMAIL','NYE_EVENT_SECOND_STAFF_EMAIL']){if(env[key]===undefined)delete process.env[key];else process.env[key]=env[key];}
  }
 });
+test('explicit dual allocation is read back before owner sees its direct count limit',async()=>{
+ let calls=[];const dualCutoff='2026-12-31T20:00:00+00:00';
+ let limits={primary_limit:100,people_limit:150,cutoff:dualCutoff};
+ let db={rpc(n){calls.push(n);return Promise.resolve({data:[n==='nye_primary_rsvp_limits'?limits:{...snap,guest_limit:150,guest_list_closes_at:dualCutoff,attendees:100,reservations:56}],error:null})}};
+ let res=response();await nyeAdminRsvpControls({method:'GET'},res,db,owner);
+ assert.equal(res.code,200);assert.equal(res.data.primaryLimit,100);assert.equal(res.data.attendees,100);assert.equal(res.data.reservations,56);assert.deepEqual(calls,['nye_rsvp_admin_snapshot','nye_primary_rsvp_limits']);
+ limits={...limits,people_limit:151};res=response();await nyeAdminRsvpControls({method:'GET'},res,db,owner);assert.equal(res.code,503);
+});
