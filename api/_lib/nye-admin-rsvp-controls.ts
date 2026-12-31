@@ -7,6 +7,7 @@ const action=z.discriminatedUnion('action',[
  z.object({action:z.literal('configure'),expectedLimit:z.number().int().min(0).max(5000),expectedEnabled:z.boolean(),expectedCutoff:cutoff.nullable(),limit:z.number().int().min(1).max(5000),enabled:z.boolean(),cutoff,confirmed:z.literal(true)}).strict(),
  z.object({action:z.literal('add'),name:z.string().trim().min(2).max(100).refine(v=>!/[\u0000-\u001f\u007f-\u009f]/.test(v)),email:z.string().trim().email().max(254),partySize:z.number().int().min(1).max(6),requestKey:z.string().uuid(),confirmed:z.literal(true)}).strict(),
  z.object({action:z.literal('export')}).strict(),
+ z.object({action:z.literal('export_paid')}).strict(),
 ]);
 const printRow=z.object({name:z.string().min(2).max(100),partySize:z.number().int().min(1).max(6)}).strict();
 const snapshot=z.object({guest_limit:z.number().int().min(0).max(5000),guest_list_enabled:z.boolean(),guest_list_closes_at:cutoff.nullable(),attendees:z.number().int().nonnegative(),reservations:z.number().int().nonnegative(),as_of:cutoff,print_rows:z.array(printRow).max(5000).nullable()});
@@ -19,7 +20,15 @@ export async function nyeAdminRsvpControls(req:VercelRequest,res:VercelResponse,
   const body=req.method==='POST'?action.safeParse(req.body):null;
   if(body&&!body.success)return res.status(400).json({error:'Invalid or unconfirmed RSVP action.'});
   const change=body?.success?body.data:null;
-  if(!canCorrectNyeContact(actor)&&change?.action!=='export')return res.status(403).json({error:'Verified event owner access required for settings and manual entries'});
+  if(!canCorrectNyeContact(actor)&&change?.action!=='export'&&change?.action!=='export_paid')return res.status(403).json({error:'Verified event owner access required for settings and manual entries'});
+  if(change?.action==='export_paid'){
+   const {data,error}=await db.rpc('nye_paid_priority_print_snapshot');
+   const parsed=z.object({as_of:cutoff,reservations:z.number().int().nonnegative(),attendees:z.number().int().nonnegative(),print_rows:z.array(printRow).max(100)}).safeParse(one(data));
+   if(error||!parsed.success)throw Error('Paid priority list unavailable');
+   const s=parsed.data;
+   if(s.print_rows.length!==s.reservations||s.print_rows.reduce((a,r)=>a+r.partySize,0)!==s.attendees||s.attendees>100)throw Error('Incomplete paid list');
+   return res.status(200).json({asOf:s.as_of,reservations:s.reservations,attendees:s.attendees,rows:s.print_rows});
+  }
   if(!change||change.action==='export'){
    const printing=change?.action==='export';
    const {data,error}=await db.rpc('nye_rsvp_admin_snapshot',{p_include_print:printing});
@@ -34,6 +43,8 @@ export async function nyeAdminRsvpControls(req:VercelRequest,res:VercelResponse,
   }
   const {data,error}=change.action==='configure'?await db.rpc('nye_admin_configure_rsvp',{p_actor_id:actor.id,p_expected_limit:change.expectedLimit,p_expected_enabled:change.expectedEnabled,p_expected_cutoff:change.expectedCutoff,p_limit:change.limit,p_enabled:change.enabled,p_cutoff:change.cutoff}):await db.rpc('nye_admin_add_rsvp',{p_actor_id:actor.id,p_request_key:change.requestKey,p_name:change.name,p_email:change.email,p_party_size:change.partySize});
   const row=one(data);
+  if(error?.code==='23514'&&change.action==='configure'&&change.limit>100)return res.status(409).json({error:'The complimentary allocation cannot exceed 100 while paid priority reservations are enabled or reserved.'});
+  if(error?.code==='23505'&&change.action==='add')return res.status(409).json({error:'A reservation already uses these contact details. Search the existing RSVP lists before proceeding.'});
   if(error||!row)throw Error('Operation unavailable');
   if(change.action==='configure'&&['changed','already_current'].includes(row.outcome))return res.status(200).json({outcome:row.outcome});
   if(change.action==='add'&&row.outcome==='confirmed'&&z.string().uuid().safeParse(row.confirmation_code).success&&row.confirmed_party_size===change.partySize)return res.status(200).json({outcome:'confirmed',confirmationCode:row.confirmation_code,partySize:row.confirmed_party_size});

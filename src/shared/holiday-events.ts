@@ -3,7 +3,7 @@ export const december17 = { id: 49, date: "2026-12-17" } as const;
 export const christmasEve = { id: 50, date: "2026-12-24" } as const;
 export const newYearsEve = { id: 51, date: "2026-12-31", gate: 2000, freeRsvpUntil: "10 p.m." } as const;
 export const MAX_NYE_PARTY_SIZE = 6;
-export const nyeAdmissionCopy = "Free before 10 p.m. with confirmed RSVP · J$2,000 at the gate otherwise";
+export const nyeAdmissionCopy = "Free before 10 p.m. with confirmed complimentary RSVP · J$2,000 at the gate otherwise";
 
 export function isHolidayEvent(event: { id: number; event_date: string }) {
   return (event.id === christmasEve.id && event.event_date === christmasEve.date)

@@ -5,9 +5,9 @@ import { useAuth, useAuthHeader } from "@/lib/AuthContext";
 
 type Guest={id:string;name:string;partySize:number;admitted:number};
 type Summary={admitted:number;complimentary:number;paid:number;total_jmd:number;cash_jmd:number;card_jmd:number;transfer_jmd:number;other_jmd:number;opt_ins:number;gate_open:boolean;complimentary_open:boolean};
-type Recent={request_id:string;guest_id:string|null;headcount:number;admission_kind:string;amount_jmd:number;payment_method:string|null;recorded_at:string};
-type GateState={summary:Summary;recent:Recent[];bookedPeople:number;canExport:boolean};
-type Entry={requestId:string;guestId:string|null;headcount:number;expectedAmount:number;paymentMethod:"cash"|"card"|"transfer"|"other"|null;optIn:boolean;email?:string};
+type Recent={request_id:string;guest_id:string|null;headcount:number;admission_kind:string;amount_jmd:number;payment_method:string|null;recorded_at:string;paid_priority?:boolean};
+type GateState={summary:Summary;recent:Recent[];bookedPeople:number;canExport:boolean;paidPriority?:{reservedPeople:number;reservations:number;priorityOpen:boolean}};
+type Entry={requestId:string;guestId:string|null;paidReservationId?:string;headcount:number;expectedAmount:number;paymentMethod:"cash"|"card"|"transfer"|"other"|null;optIn:boolean;email?:string};
 type Receipt={id:string;headcount:number;kind:string;amountJmd:number};
 const jmd=(n:number)=>"J$"+n.toLocaleString("en-JM");
 const api="/api/admin?resource=nye_gate";
@@ -18,7 +18,7 @@ const input="min-h-12 w-full rounded-lg border border-white/20 bg-black px-3 py-
 export default function NyeGate(){
   const {user,loading,signInWithGoogle,signOut}=useAuth();const auth=useAuthHeader();
   const [gate,setGate]=useState<GateState|null>(null); const [denied,setDenied]=useState(false);
-  const [error,setError]=useState("");const [mode,setMode]=useState<"rsvp"|"paid">("rsvp");
+  const [error,setError]=useState("");const [mode,setMode]=useState<"rsvp"|"paid"|"reserved">("rsvp");
   const [query,setQuery]=useState("");const [guests,setGuests]=useState<Guest[]|null>(null);
   const [searching,setSearching]=useState(false);const [selected,setSelected]=useState<Guest|null>(null);
   const [people,setPeople]=useState(1);const [pay,setPay]=useState<Entry["paymentMethod"]>("cash");
@@ -44,28 +44,28 @@ export default function NyeGate(){
     if(!auth||pending||value.trim().length<2)return;
     const id=++searchSeq.current;setSelected(null);setGuests(null);setReceipt(null);setSearching(true);setError("");
     try{
-      const r=await fetch(api,{method:"POST",headers:headers(),body:JSON.stringify({action:"search",query:value.trim()}),cache:"no-store"});
+      const r=await fetch(api,{method:"POST",headers:headers(),body:JSON.stringify({action:mode==="reserved"?"search_paid":"search",query:value.trim()}),cache:"no-store"});
       const d=await r.json();if(id!==searchSeq.current)return;
       if(!r.ok||!Array.isArray(d.reservations))throw Error(d.error||"Search unavailable.");
       setGuests(d.reservations);
     }catch(e){if(id===searchSeq.current)setError(e instanceof Error?e.message:"Search failed.");}
     finally{if(id===searchSeq.current)setSearching(false);}
   }
-  function resetForm(next:"rsvp"|"paid"){if(pending)return;searchSeq.current++;setMode(next);setSelected(null);setGuests(null);setSearching(false);setQuery("");setPeople(1);setOptIn(false);setEmail("");setReceived(false);setReceipt(null);setError("");}
+  function resetForm(next:"rsvp"|"paid"|"reserved"){if(pending)return;searchSeq.current++;setMode(next);setSelected(null);setGuests(null);setSearching(false);setQuery("");setPeople(1);setOptIn(false);setEmail("");setReceived(false);setReceipt(null);setError("");}
   function select(g:Guest){setSelected(g);setPeople(Math.max(1,g.partySize-g.admitted));setReceived(false);setReceipt(null);setError("");}
-  const max=mode==="rsvp"?(selected?selected.partySize-selected.admitted:0):20;
+  const max=mode!=="paid"?(selected?selected.partySize-selected.admitted:0):20;
   const amount=mode==="rsvp"&&gate?.summary.complimentary_open?0:people*2000;
   const formReady=mode==="paid"||Boolean(selected&&max>0);
   async function submit(entry?:Entry){
     if(!auth||writeLock.current||(!entry&&(!gate?.summary.gate_open||!formReady||people<1||people>max|| (amount>0&&!received))))return;
     if(!entry&&optIn&&!/^\S+@\S+\.\S+$/.test(email.trim())){setError("Enter the guest’s email or leave email updates unchecked.");return;}
-    const body=entry||{requestId:crypto.randomUUID(),guestId:mode==="rsvp"?selected?.id||null:null,headcount:people,expectedAmount:amount,paymentMethod:amount>0?pay:null,optIn,...(optIn?{email:email.trim()}: {})};
+    const body=entry||{requestId:crypto.randomUUID(),guestId:mode==="rsvp"?selected?.id||null:null,...(mode==="reserved"?{paidReservationId:selected?.id}:{}),headcount:people,expectedAmount:amount,paymentMethod:amount>0?pay:null,optIn,...(optIn?{email:email.trim()}: {})};
     writeLock.current=true;setPending(body);setBusy(true);setError("");setReceipt(null);
     try{
       const r=await fetch(api,{method:"POST",headers:headers(),body:JSON.stringify(body),cache:"no-store"});
       const d=await r.json();
       if(!r.ok){
-        if([400,403,409].includes(r.status)){setPending(null);setReceived(false);void refresh();if(mode==="rsvp"&&query.trim().length>=2)void search(query);}
+        if([400,403,409].includes(r.status)){setPending(null);setReceived(false);void refresh();if(mode!=="paid"&&query.trim().length>=2)void search(query);}
         throw Error(d.error||"Entry status unknown. Retry the same request.");
       }
       if(!d.receipt||d.receipt.id!==body.requestId||d.receipt.headcount!==body.headcount||d.receipt.amountJmd!==body.expectedAmount)throw Error("Entry status unknown. Retry this exact request.");
@@ -97,29 +97,30 @@ export default function NyeGate(){
           {[["Admitted",gate.summary.admitted],["Complimentary",gate.summary.complimentary],["Paid",gate.summary.paid],["Recorded revenue",jmd(gate.summary.total_jmd)]].map(([label,value])=><div key={label} className="rounded-xl border border-white/10 bg-white/[.04] p-3"><p className="text-xs text-zinc-400">{label}</p><p className="text-2xl font-bold tabular-nums">{value}</p></div>)}
         </section>}
         {receipt&&<div role="status" className="mb-3 flex items-center gap-3 rounded-xl border border-emerald-500/40 bg-emerald-950 p-4"><CheckCircle2 className="text-emerald-300 shrink-0"/><div><p className="font-bold">{receipt.headcount} {receipt.headcount===1?"person":"people"} admitted</p><p className="text-sm text-emerald-200">{receipt.kind==="complimentary"?"Complimentary":jmd(receipt.amountJmd)+" recorded"} · Entry saved</p></div></div>}
-        <div role="group" aria-label="Admission mode" className="grid grid-cols-2 gap-1 rounded-xl bg-white/5 p-1 mb-4">
+        <div role="group" aria-label="Admission mode" className={"grid "+(gate?.paidPriority?"grid-cols-3":"grid-cols-2")+" gap-1 rounded-xl bg-white/5 p-1 mb-4"}>
           <button className={"min-h-12 rounded-lg font-bold flex items-center justify-center gap-2 "+(mode==="rsvp"?"bg-amber-300 text-black":"text-white")} aria-pressed={mode==="rsvp"} disabled={!!pending} onClick={()=>resetForm("rsvp")}><Users size={19}/>RSVP check-in</button>
+          {gate?.paidPriority&&<button className={"min-h-12 rounded-lg font-bold flex items-center justify-center gap-2 "+(mode==="reserved"?"bg-amber-300 text-black":"text-white")} aria-pressed={mode==="reserved"} disabled={!!pending} onClick={()=>resetForm("reserved")}><Wallet size={19}/>Paid RSVP</button>}
           <button className={"min-h-12 rounded-lg font-bold flex items-center justify-center gap-2 "+(mode==="paid"?"bg-amber-300 text-black":"text-white")} aria-pressed={mode==="paid"} disabled={!!pending} onClick={()=>resetForm("paid")}><Wallet size={19}/>Paid walk-in</button>
         </div>
-        <div className={"grid gap-4 "+(mode==="rsvp"?"lg:grid-cols-[1fr_1fr]":"")}>
-          {mode==="rsvp"&&<section className="rounded-xl border border-white/10 bg-white/[.03] p-4">
+        <div className={"grid gap-4 "+(mode!=="paid"?"lg:grid-cols-[1fr_1fr]":"")}>
+          {mode!=="paid"&&<section className="rounded-xl border border-white/10 bg-white/[.03] p-4">
             <>
               <form role="search" onSubmit={e=>{e.preventDefault();void search(query);}}>
-                <label htmlFor="gate-search" className="font-bold block mb-2">Find RSVP</label>
-                <div className="flex gap-2"><input id="gate-search" type="search" className={input} value={query} onChange={e=>{setQuery(e.target.value);setSelected(null);setGuests(null);searchSeq.current++;setSearching(false);}} placeholder="Name, email or code" disabled={!!pending}/><button type="submit" className={primary+" shrink-0"} aria-label="Search RSVP" disabled={query.trim().length<2||searching||!!pending}><Search size={21}/></button></div>
+                <label htmlFor="gate-search" className="font-bold block mb-2">{mode==="reserved"?"Find paid priority RSVP":"Find RSVP"}</label>
+                <div className="flex gap-2"><input id="gate-search" type="search" className={input} value={query} onChange={e=>{setQuery(e.target.value);setSelected(null);setGuests(null);searchSeq.current++;setSearching(false);}} placeholder="Name, email or code" disabled={!!pending}/><button type="submit" className={primary+" shrink-0"} aria-label={mode==="reserved"?"Search paid RSVP":"Search RSVP"} disabled={query.trim().length<2||searching||!!pending}><Search size={21}/></button></div>
               </form>
               <p className="text-xs text-zinc-400 mt-2">Find the reservation, then record the people arriving.</p>
               {searching&&<p role="status" className="py-4">Searching…</p>}
               {guests?.length===0&&<p className="py-4">No active RSVP found. Check the spelling or use Paid walk-in.</p>}
               {guests?.map(g=><button key={g.id} className={"mt-2 w-full flex items-center justify-between gap-2 rounded-lg border p-3 text-left "+(selected?.id===g.id?"border-amber-300 bg-amber-300/10":"border-white/15")} disabled={!!pending} onClick={()=>select(g)}><span className="font-bold">{g.name}</span><span className={"text-sm whitespace-nowrap "+(g.admitted>=g.partySize?"text-emerald-300":"text-zinc-300")}>{g.admitted}/{g.partySize} admitted</span></button>)}
-              {gate&&<p className="text-xs text-zinc-400 mt-4">{gate.bookedPeople} people reserved on the active guest list.</p>}
+              {gate&&<p className="text-xs text-zinc-400 mt-4">{mode==="reserved"?`${gate.paidPriority?.reservedPeople??0} paid priority guests reserved (unpaid until recorded at gate). ${gate.paidPriority?.priorityOpen?"Priority window active; subject to venue capacity.":"Priority expires at 11:59 p.m.; admission subject to venue capacity."}`:`${gate.bookedPeople} people reserved on the active guest list.`}</p>}
             </>
           </section>}
           <section className="rounded-xl border border-white/10 bg-white/[.03] p-4">
-            <h2 className="font-bold mb-2">{mode==="rsvp"?(selected?selected.name:"Admission") :"Record walk-in"}</h2>
-            {mode==="paid"&&<p className="text-zinc-300 text-xs mb-3">Collect payment first. This register does not charge a card.</p>}
+            <h2 className="font-bold mb-2">{mode!=="paid"?(selected?selected.name:"Admission") :"Record walk-in"}</h2>
+            {mode!=="rsvp"&&<p className="text-zinc-300 text-xs mb-3">{mode==="reserved"?"Paid priority RSVP is unpaid until money is received. Collect J$2,000 per person; prioritize until 11:59 p.m., subject to venue capacity. ":""}Collect payment first. This register does not charge a card.</p>}
             {!formReady?<p className="text-sm text-zinc-400">{selected?"All people on this RSVP have already been admitted.":"Select a search result to check in."}</p>:<>
-              <label className="block text-sm font-semibold mb-2" htmlFor="headcount">People entering now {mode==="rsvp"&&<span className="text-zinc-400">· {max} remaining</span>}</label>
+              <label className="block text-sm font-semibold mb-2" htmlFor="headcount">People entering now {mode!=="paid"&&<span className="text-zinc-400">· {max} remaining</span>}</label>
               <div className="flex gap-2 items-center"><button className={secondary+" w-12"} aria-label="Remove person" disabled={people<=1||!!pending} onClick={()=>{setPeople(p=>p-1);setReceived(false);}}>−</button><input id="headcount" inputMode="numeric" type="number" min={1} max={max} className={input+" text-center text-xl font-bold"} value={people} disabled={!!pending} onChange={e=>{setPeople(Math.max(1,Math.min(max,Math.floor(Number(e.target.value)||1))));setReceived(false);}}/><button className={secondary+" w-12"} aria-label="Add person" disabled={people>=max||!!pending} onClick={()=>{setPeople(p=>p+1);setReceived(false);}}>+</button></div>
               <div className="my-4 flex items-center justify-between rounded-lg bg-black/50 p-3"><span className="text-zinc-300">Amount due</span><strong className="text-2xl text-amber-300">{amount===0?"FREE":jmd(amount)}</strong></div>
               {amount>0&&<><label htmlFor="payment-method" className="text-sm font-bold block mb-1">Payment received via</label><select id="payment-method" className={input} value={pay||"cash"} disabled={!!pending} onChange={e=>{setPay(e.target.value as Entry["paymentMethod"]);setReceived(false);}}><option value="cash">Cash</option><option value="card">Card / POS</option><option value="transfer">Transfer</option><option value="other">Other</option></select><label className="mt-3 flex items-start gap-3 text-sm"><input type="checkbox" className="mt-1 size-5 accent-amber-300" checked={received} disabled={!!pending} onChange={e=>setReceived(e.target.checked)}/>Confirm {jmd(amount)} received in full</label></>}
@@ -133,7 +134,7 @@ export default function NyeGate(){
         {gate&&<section className="mt-4 rounded-xl border border-white/10 bg-white/[.03] p-4">
           <div className="flex flex-wrap gap-2 items-center justify-between"><h2 className="font-bold">Door register</h2>{gate.canExport&&<button className={secondary+" inline-flex items-center gap-2"} onClick={()=>void exportEmails()}><Download size={16}/>Email opt-ins ({gate.summary.opt_ins})</button>}</div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs text-zinc-300 py-3">{[["Cash",gate.summary.cash_jmd],["Card",gate.summary.card_jmd],["Transfer",gate.summary.transfer_jmd],["Other",gate.summary.other_jmd]].map(([label,n])=><span key={label}>{label}: <strong className="text-white">{jmd(Number(n))}</strong></span>)}</div>
-          {gate.recent.length===0?<p className="text-sm text-zinc-400">No admissions recorded yet.</p>:gate.recent.map(r=><div key={r.request_id} className="flex justify-between gap-3 border-t border-white/10 py-3 text-sm"><span>{r.guest_id?"RSVP":"Walk-in"} · {r.headcount} {r.headcount===1?"person":"people"}<small className="block text-zinc-400">{new Date(r.recorded_at).toLocaleTimeString("en-JM",{timeZone:"America/Jamaica",hour:"numeric",minute:"2-digit"})}</small></span><strong>{r.amount_jmd===0?"FREE":jmd(r.amount_jmd)+" · "+r.payment_method}</strong></div>)}
+          {gate.recent.length===0?<p className="text-sm text-zinc-400">No admissions recorded yet.</p>:gate.recent.map(r=><div key={r.request_id} className="flex justify-between gap-3 border-t border-white/10 py-3 text-sm"><span>{r.paid_priority?"Paid priority RSVP":r.guest_id?"RSVP":"Walk-in"} · {r.headcount} {r.headcount===1?"person":"people"}<small className="block text-zinc-400">{new Date(r.recorded_at).toLocaleTimeString("en-JM",{timeZone:"America/Jamaica",hour:"numeric",minute:"2-digit"})}</small></span><strong>{r.amount_jmd===0?"FREE":jmd(r.amount_jmd)+" · "+r.payment_method}</strong></div>)}
           <p className="text-xs text-zinc-400 mt-2">This is the admission register, not a payment processor. Reconcile recorded amounts with actual cash and POS receipts.</p>
         </section>}
         <Link className="mt-5 inline-flex items-center gap-2 min-h-11 text-zinc-300 text-sm" to="/event-admin/nye"><ArrowLeft size={16}/>Event administration</Link>

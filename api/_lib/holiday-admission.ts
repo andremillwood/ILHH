@@ -75,6 +75,7 @@ export async function holidayAdmission(req: VercelRequest, res: VercelResponse, 
         const { data, error } = await supabase.rpc('join_event_guest_list', {
             p_event_id: newYearsEve.id, p_name: details.data.name, p_email: details.data.email, p_request_key: details.data.requestKey, p_party_size: details.data.partySize,
         });
+        if (error?.code==='23505') return res.status(409).json({error:'A new spot could not be confirmed. If you already have a reservation, keep its original code.'});
         if (error) throw error;
         const result = Array.isArray(data) ? data[0] : null;
         if (result?.outcome === 'closed') return res.status(409).json({ state: 'closed', error: 'The RSVP list is not open.' });

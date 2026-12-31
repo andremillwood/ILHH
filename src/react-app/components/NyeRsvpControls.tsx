@@ -14,10 +14,11 @@ const csvCell=(v:string)=>'"'+(/^[\s\u0000-\u001f]*[=+\-@]/.test(v)?"'"+v:v).rep
 function download(name:string,content:string,mime:string){
  const url=URL.createObjectURL(new Blob([content],{type:mime}));const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-function downloadList(data:PrintList,format:"html"|"csv"){
+function downloadList(data:PrintList,format:"html"|"csv",kind:"comp"|"paid"="comp"){
+ const paid=kind==="paid";const title=paid?"NYE paid priority reservations (pay at gate)":"NYE complimentary RSVP guest list";const filename=paid?"ILHH-NYE-paid-priority":"ILHH-NYE-complimentary";
  if(!Array.isArray(data.rows)||data.rows.length!==data.reservations||data.rows.reduce((n,r)=>n+r.partySize,0)!==data.attendees)throw Error("The full list could not be verified.");
- if(format==="csv"){download("ILHH-NYE-guest-list.csv","\uFEFFGuest name,Party size,Checked in\r\n"+data.rows.map(r=>csvCell(r.name)+","+r.partySize+",").join("\r\n"),"text/csv;charset=utf-8");return;}
- download("ILHH-NYE-print-guest-list.html",`<!doctype html><html lang="en"><meta charset="utf-8"><title>ILHH NYE guest list</title><style>body{font:14px Arial,sans-serif;margin:24px;color:#111}h1{font-size:24px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #777;padding:9px;text-align:left}tr{break-inside:avoid}thead{display:table-header-group}td:last-child{width:24%}@page{size:A4;margin:15mm}@media print{body{margin:0}}</style><h1>I Luv Hip Hop · NYE guest list</h1><p>Dec 31, 2026 · Dulcé Lounge · ${data.reservations} reservations · ${data.attendees} people</p><p>Private gate copy · Snapshot: ${escapeHtml(jamaica(data.asOf))} Jamaica time. Verify against live gate records before admitting anyone. Complimentary RSVP entry closes at 10 p.m.; J$2,000 per person thereafter.</p><table><thead><tr><th>#</th><th>Guest name</th><th>People</th><th>Checked in / notes</th></tr></thead><tbody>${data.rows.map((r,i)=>`<tr><td>${i+1}</td><td>${escapeHtml(r.name)}</td><td>${r.partySize}</td><td>&#9744;</td></tr>`).join("")}</tbody></table></html>`,"text/html;charset=utf-8");
+ if(format==="csv"){download(filename+".csv","\uFEFFGuest name,Party size,Checked in\r\n"+data.rows.map(r=>csvCell(r.name)+","+r.partySize+",").join("\r\n"),"text/csv;charset=utf-8");return;}
+ download(filename+"-print.html",`<!doctype html><html lang="en"><meta charset="utf-8"><title>ILHH ${title}</title><style>body{font:14px Arial,sans-serif;margin:24px;color:#111}h1{font-size:24px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #777;padding:9px;text-align:left}tr{break-inside:avoid}thead{display:table-header-group}td:last-child{width:24%}@page{size:A4;margin:15mm}@media print{body{margin:0}}</style><h1>I Luv Hip Hop · ${title}</h1><p>Dec 31, 2026 · Dulcé Lounge · ${data.reservations} reservations · ${data.attendees} people</p><p>Private gate copy · Snapshot: ${escapeHtml(jamaica(data.asOf))} Jamaica time. Verify against live gate records before admitting anyone. ${paid?"Priority until 11:59 p.m. Jamaica; subject to venue capacity. J$2,000 per person at gate. A reservation is not proof of payment; confirm actual payment and live admission record.":"Complimentary RSVP entry closes at 10 p.m.; J$2,000 per person thereafter."}</p><table><thead><tr><th>#</th><th>Guest name</th><th>People</th><th>Checked in / notes</th></tr></thead><tbody>${data.rows.map((r,i)=>`<tr><td>${i+1}</td><td>${escapeHtml(r.name)}</td><td>${r.partySize}</td><td>&#9744;</td></tr>`).join("")}</tbody></table></html>`,"text/html;charset=utf-8");
 }
 export default function NyeRsvpControls({authHeader,onChanged}:{authHeader:string;onChanged:()=>void}){
  const [settings,setSettings]=useState<Settings|null>(null),[limit,setLimit]=useState(""),[cutoff,setCutoff]=useState(""),[enabled,setEnabled]=useState(false);
@@ -53,22 +54,24 @@ export default function NyeRsvpControls({authHeader,onChanged}:{authHeader:strin
  }
  const past=settings?Date.parse(settings.asOf)>=Date.parse("2027-01-01T03:00:00Z"):true;
  const currentState=settings?(settings.enabled&&settings.cutoff&&Date.parse(settings.cutoff)>Date.parse(settings.asOf)?settings.attendees>=settings.limit?"Full":"Open":"Closed"):"Unavailable";
- const changeValid=Number.isInteger(Number(limit))&&Number(limit)>=Math.max(1,settings?.attendees??0)&&Number(limit)<=5000&&Boolean(cutoff)&&(!enabled||!!settings&&Date.parse(isoCutoff(cutoff))>Date.parse(settings.asOf));
+ const changeValid=Number.isInteger(Number(limit))&&Number(limit)>=Math.max(1,settings?.attendees??0)&&Number(limit)<=100&&Boolean(cutoff)&&(!enabled||!!settings&&Date.parse(isoCutoff(cutoff))>Date.parse(settings.asOf));
  return <section aria-label="NYE RSVP owner controls" className="mb-5 space-y-4 rounded-lg border border-amber-300/40 p-4">
   <div className="flex flex-wrap items-center justify-between gap-2"><div><h4 className="text-xl font-bold text-amber-200">RSVP administration</h4><p className="text-sm text-gray-300">Owner only · NYE event</p></div><button className={button} disabled={busy} onClick={()=>void run(load)}>Refresh settings</button></div>
   {settings&&<div className="grid grid-cols-2 gap-2 rounded bg-white/5 p-3 sm:grid-cols-4"><div><span className="text-xs text-gray-300">Status</span><p className="font-bold">{currentState}</p></div><div><span className="text-xs text-gray-300">Confirmed people</span><p className="font-bold">{settings.attendees}</p></div><div><span className="text-xs text-gray-300">Capacity</span><p className="font-bold">{settings.limit}</p></div><div><span className="text-xs text-gray-300">Remaining</span><p className="font-bold">{Math.max(0,settings.limit-settings.attendees)}</p></div></div>}
   <div className="flex flex-wrap gap-2"><button className={button} disabled={busy} onClick={()=>void run(async()=>{downloadList(await request({action:"export"}),"html");setMessage("Printable list downloaded. Open the HTML file and print.");})}>Download printable guest list</button><button className={button} disabled={busy} onClick={()=>void run(async()=>{downloadList(await request({action:"export"}),"csv");setMessage("Guest list CSV downloaded.");})}>Download CSV</button></div>
-  <p className="text-xs text-gray-300">Downloads contain guest names and party sizes only. Keep the gate copy private.</p>
+  <p className="text-xs text-gray-300">Above: complimentary RSVP list only. Separate paid priority reservations (not proof of payment):</p>
+  <div className="flex flex-wrap gap-2"><button className={button} disabled={busy} onClick={()=>void run(async()=>{downloadList(await request({action:"export_paid"}),"html","paid");setMessage("Paid priority printable list downloaded. Open the HTML file and print.");})}>Download printable paid priority list</button><button className={button} disabled={busy} onClick={()=>void run(async()=>{downloadList(await request({action:"export_paid"}),"csv","paid");setMessage("Paid priority CSV downloaded.");})}>Download paid priority CSV</button></div>
+  <p className="text-xs text-gray-300">Downloads contain guest names and party sizes only. Keep both gate copies private.</p>
   {settings&&<form className="space-y-3 border-t border-white/15 pt-4" onSubmit={e=>{e.preventDefault();void run(configure);}}>
    <h5 className="font-bold">Public RSVP settings</h5>
    <div className="grid gap-3 sm:grid-cols-2">
-    <label className="text-sm">Complimentary people capacity<input required className={field} type="number" min={Math.max(1,settings.attendees)} max={5000} value={limit} disabled={busy||past} onChange={e=>{setLimit(e.target.value);setAck(false);}}/></label>
+    <label className="text-sm">Complimentary people capacity<input required className={field} type="number" min={Math.max(1,settings.attendees)} max={100} value={limit} disabled={busy||past} onChange={e=>{setLimit(e.target.value);setAck(false);}}/></label>
     <label className="text-sm">RSVP cutoff (Jamaica time)<input required className={field} type="datetime-local" min="2026-12-31T00:00" max="2026-12-31T22:00" value={cutoff} disabled={busy||past} onChange={e=>{setCutoff(e.target.value);setAck(false);}}/></label>
    </div>
    <label className="flex gap-2 text-sm"><input type="checkbox" checked={enabled} disabled={busy||past} onChange={e=>{setEnabled(e.target.checked);setAck(false);}}/>Enable public RSVP (uncheck to close; set a future cutoff to reopen)</label>
    <label className="flex gap-2 text-sm"><input type="checkbox" checked={ack} disabled={busy||past} onChange={e=>setAck(e.target.checked)}/>I reviewed the capacity and Jamaica-time cutoff.</label>
    <button className={button} disabled={busy||past||!ack||!changeValid}>Save RSVP settings</button>
-   <p className="text-xs text-gray-300">Changes do not alter existing confirmed parties or the 10 p.m. complimentary admission deadline.</p>
+   <p className="text-xs text-gray-300">The complimentary allocation is capped at 100 people alongside the separate 100-person paid priority allocation. Changes do not alter existing confirmed parties or the 10 p.m. complimentary admission deadline.</p>
   </form>}
   {settings&&<form className="space-y-3 border-t border-white/15 pt-4" onSubmit={e=>{e.preventDefault();void run(add);}}>
    <h5 className="font-bold">Manually add confirmed RSVP</h5>
@@ -92,14 +95,14 @@ export default function NyeRsvpControls({authHeader,onChanged}:{authHeader:strin
 export function NyeStaffRsvpExport({authHeader}:{authHeader:string}){
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState("");
  const lock=useRef(false);
- async function exportList(format:"html"|"csv"){
+ async function exportList(format:"html"|"csv",kind:"comp"|"paid"="comp"){
   if(lock.current)return;
   lock.current=true;setBusy(true);setNotice("");setError("");
   try{
-   const response=await fetch(endpoint,{method:"POST",headers:{Authorization:authHeader,"Content-Type":"application/json"},body:JSON.stringify({action:"export"}),cache:"no-store"});
+   const response=await fetch(endpoint,{method:"POST",headers:{Authorization:authHeader,"Content-Type":"application/json"},body:JSON.stringify({action:kind==="paid"?"export_paid":"export"}),cache:"no-store"});
    const data=await response.json();
    if(!response.ok)throw Error(typeof data.error==="string"?data.error:"Could not verify the guest list.");
-   downloadList(data,format);
+   downloadList(data,format,kind);
    setNotice(format==="html"?"Printable list downloaded. Open the HTML file and print.":"Guest list CSV downloaded.");
   }catch(e){setError(e instanceof Error?e.message:"Could not verify the download. Refresh and check your access.");}
   finally{lock.current=false;setBusy(false);}
@@ -108,6 +111,8 @@ export function NyeStaffRsvpExport({authHeader}:{authHeader:string}){
   <h4 className="text-xl font-bold text-amber-200">Print the NYE guest list</h4>
   <p className="text-sm text-gray-300">Event-only access until 2 a.m. Jamaica, Jan 1. Names and party sizes only. Keep the gate copy private.</p>
   <div className="flex flex-wrap gap-2"><button className={button} disabled={busy} onClick={()=>void exportList("html")}>Download printable guest list</button><button className={button} disabled={busy} onClick={()=>void exportList("csv")}>Download CSV</button></div>
+  <p className="text-xs text-gray-300">Above: complimentary RSVP list. Paid priority reservations are a separate list, not proof of payment:</p>
+  <div className="flex flex-wrap gap-2"><button className={button} disabled={busy} onClick={()=>void exportList("html","paid")}>Download printable paid priority list</button><button className={button} disabled={busy} onClick={()=>void exportList("csv","paid")}>Download paid priority CSV</button></div>
   {notice&&<p role="status" className="text-emerald-200 text-sm">{notice}</p>}{error&&<p role="alert" className="text-rose-200 text-sm">{error}</p>}
  </section>;
 }

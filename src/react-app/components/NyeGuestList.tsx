@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Link } from "react-router";
 import { RefreshCw, Search } from "lucide-react";
 import { nyeAdmissionCopy } from "@/shared/holiday-events";
@@ -11,6 +11,10 @@ export default function NyeGuestList({ authHeader }: { authHeader: string }) {
   const [denied,setDenied]=useState(false);
   const [ownerHeader,setOwnerHeader]=useState<string|null>(null);
   const [exportHeader,setExportHeader]=useState<string|null>(null);
+  const [activeTab,setActiveTab]=useState<"find"|"settings">("find");
+  const tabId=useId();
+  const owner=ownerHeader===authHeader;
+  const visibleTab=owner?activeTab:"find";
   const [version, setVersion] = useState(0);
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
@@ -87,8 +91,19 @@ export default function NyeGuestList({ authHeader }: { authHeader: string }) {
           <RefreshCw size={16} aria-hidden="true" /> Refresh
         </button>
       </div>
-      {ownerHeader===authHeader&&<NyeRsvpControls key={authHeader} authHeader={authHeader} onChanged={()=>search(query)}/>}
-      {ownerHeader!==authHeader&&exportHeader===authHeader&&<NyeStaffRsvpExport key={authHeader} authHeader={authHeader}/>}
+      {owner&&<div role="tablist" aria-label="NYE RSVP administration" className="mb-4 grid grid-cols-2 gap-1 rounded bg-white/5 p-1">
+        {(["find","settings"] as const).map(tab=><button type="button" key={tab} id={tabId+"-"+tab} role="tab" aria-selected={visibleTab===tab} aria-controls={tabId+"-panel-"+tab} tabIndex={visibleTab===tab?0:-1}
+          className={"min-h-12 rounded px-2 font-bold text-sm "+(visibleTab===tab?"bg-amber-300 text-black":"text-white")}
+          onClick={()=>setActiveTab(tab)}
+          onKeyDown={e=>{if(["ArrowLeft","ArrowRight","Home","End"].includes(e.key)){e.preventDefault();const next=e.key==="Home"?"find":e.key==="End"?"settings":tab==="find"?"settings":"find";setActiveTab(next);document.getElementById(tabId+"-"+next)?.focus();}}}>
+          {tab==="find"?"Find a Guest":"RSVP Settings"}
+        </button>)}
+      </div>}
+      {owner&&<div role="tabpanel" id={tabId+"-panel-settings"} aria-labelledby={tabId+"-settings"} hidden={visibleTab!=="settings"} tabIndex={0}>
+        <NyeRsvpControls key={authHeader} authHeader={authHeader} onChanged={()=>search(query)}/>
+      </div>}
+      <div role={owner?"tabpanel":undefined} id={owner?tabId+"-panel-find":undefined} aria-labelledby={owner?tabId+"-find":undefined} hidden={visibleTab!=="find"} tabIndex={owner?0:undefined}>
+      {!owner&&exportHeader===authHeader&&<NyeStaffRsvpExport key={authHeader} authHeader={authHeader}/>}
       <form role="search" aria-label="Find a confirmed NYE RSVP" className="mb-4" onSubmit={(e) => { e.preventDefault(); if (input.trim().length >= 2) search(input); }}>
         <label htmlFor="nye-guest-search" className="mb-2 block text-sm font-bold text-white">Find a guest</label>
         <div className="flex flex-col gap-2 sm:flex-row">
@@ -146,6 +161,7 @@ export default function NyeGuestList({ authHeader }: { authHeader: string }) {
             </ul>
           )}
         </>}
+      </div>
     </section>
   );
 }

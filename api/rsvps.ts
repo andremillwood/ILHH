@@ -5,6 +5,7 @@ import { adminEmails, emailSenders, sendBrandedEmail, siteUrl } from './_lib/ema
 import { enforceRateLimit } from './_lib/rate-limit.js';
 import { usesSpecialAdmissionId } from '../src/shared/holiday-events.js';
 import { holidayAdmission } from './_lib/holiday-admission.js';
+import { nyePaidPriority } from './_lib/nye-paid-priority.js';
 import { trackAnalyticsEvent } from './_lib/analytics.js';
 
 const RsvpSchema = z.object({
@@ -42,6 +43,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
 
     if (action === 'nye') return holidayAdmission(req, res, supabase);
+    if (action === 'nye_paid') return nyePaidPriority(req,res,supabase);
 
     if (req.method === 'GET' && action === 'remind') {
         try {

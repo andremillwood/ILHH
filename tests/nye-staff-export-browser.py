@@ -24,7 +24,7 @@ with sync_playwright() as p:
     if expired:route.fulfill(status=403,json={"error":"Expired"});return
     route.fulfill(json={"reservations":[],"total":0,"canCorrectContact":False,"canExportRsvp":True});return
    if req.url.startswith(host+"/api/admin?resource=nye_rsvp_controls"):
-    assert req.method=="POST" and req.post_data_json=={"action":"export"};calls.append(req.post_data_json)
+    assert req.method=="POST" and req.post_data_json in [{"action":"export"},{"action":"export_paid"}];calls.append(req.post_data_json)
     if expired:route.fulfill(status=403,json={"error":"Verified event owner or approved NYE export staff access required"});return
     route.fulfill(json={"asOf":"2026-12-31T17:00:00Z","reservations":1,"attendees":2,"rows":[{"name":"=<Fixture Guest>","partySize":2}]});return
    if req.url.startswith(host):route.continue_();return
@@ -39,7 +39,9 @@ with sync_playwright() as p:
   html=Path(download.value.path()).read_text();assert "&lt;Fixture Guest&gt;" in html and "&amp;#9744;" not in html and "&#9744;" in html and email not in html and "Confirmation code" not in html
   with page.expect_download() as download:page.get_by_role("button",name="Download CSV").click()
   csv=Path(download.value.path()).read_text();assert "'=<Fixture Guest>" in csv and email not in csv
-  assert len(calls)==2
+  with page.expect_download() as download:page.get_by_role("button",name="Download printable paid priority list").click()
+  paid_html=Path(download.value.path()).read_text();assert "paid priority reservations (pay at gate)" in paid_html and "not proof of payment" in paid_html and email not in paid_html
+  assert len(calls)==3
   expired=True;page.get_by_role("button",name="Download printable guest list").click()
   expect(page.get_by_role("alert").filter(has_text="Verified event owner or approved NYE export staff access required")).to_be_visible()
   page.get_by_role("button",name="Refresh",exact=True).click()

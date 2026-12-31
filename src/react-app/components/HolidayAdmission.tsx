@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { nyeAdmissionCopy, MAX_NYE_PARTY_SIZE } from "@/shared/holiday-events";
+import NyePaidPriority from "@/react-app/components/NyePaidPriority";
 
 export default function HolidayAdmission() {
   const [status, setStatus] = useState<"open" | "full" | "closed" | null>(null);
@@ -78,7 +79,7 @@ export default function HolidayAdmission() {
               {error && <p role="alert" className="text-sm text-amber-200">{error}</p>}
               <button type="submit" disabled={busy} className="press-button">{busy ? "Submitting…" : partySize===1?"Reserve my spot":`Reserve ${partySize} spots`}</button>
             </form>
-          ) : <p className="text-sm text-gray-300">{status === "full" ? "The RSVP list is full." : status ? "The RSVP list is not open." : "Checking guest-list availability…"}</p>}
+          ) : <><p className="text-sm text-gray-300">{status === "full" ? "The complimentary RSVP list is full." : status ? "The complimentary RSVP list is closed." : "Checking guest-list availability…"}</p>{status&&<NyePaidPriority/>}</>}
       </div>
     </section>
   );
