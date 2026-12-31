@@ -8,8 +8,9 @@ import { SUPERADMIN_EMAILS } from './_lib/admin-accounts.js';
 import { newYearsEve } from '../src/shared/holiday-events.js';
 import { nyeGateAdmin } from './_lib/nye-gate.js';
 import { nyeRsvpManagement } from './_lib/nye-rsvp-management.js';
+import { nyeAdminRsvpControls } from './_lib/nye-admin-rsvp-controls.js';
 import { canManageNyeTables, tableReservationsAdmin } from './_lib/nye-table-reservations.js';
-import { canManageNye, isReservedNyeStaff } from './_lib/nye-staff-access.js';
+import { canManageNye, canCorrectNyeContact, isReservedNyeStaff } from './_lib/nye-staff-access.js';
 import { campaignHandler } from './_lib/nye-guest-mail.js';
 import { confirmationAdmin } from './_lib/nye-rsvp-confirmation.js';
 
@@ -342,6 +343,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const { supabaseUrl, supabaseServiceKey } = getKeys();
             const supabase = createClient(supabaseUrl, supabaseServiceKey, { auth: { persistSession: false } });
             return nyeGateAdmin(req, res, supabase, actor);
+        }
+        if (req.query.resource === 'nye_rsvp_controls') {
+            res.setHeader('Cache-Control', 'private, no-store');
+            const actor = await getAuthenticatedUser(authHeader);
+            if (!canCorrectNyeContact(actor)) return res.status(403).json({ error: 'Verified event owner access required' });
+            const { supabaseUrl, supabaseServiceKey } = getKeys();
+            const supabase = createClient(supabaseUrl, supabaseServiceKey, { auth: { persistSession: false } });
+            return nyeAdminRsvpControls(req, res, supabase, actor);
         }
         if (req.query.resource === 'nye_reservations') {
             res.setHeader('Cache-Control', 'private, no-store');

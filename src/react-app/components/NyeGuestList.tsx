@@ -3,11 +3,13 @@ import { Link } from "react-router";
 import { RefreshCw, Search } from "lucide-react";
 import { nyeAdmissionCopy } from "@/shared/holiday-events";
 import NyeTableReservation from "@/react-app/components/NyeTableReservation";
+import NyeRsvpControls from "@/react-app/components/NyeRsvpControls";
 
 export default function NyeGuestList({ authHeader }: { authHeader: string }) {
   const [state, setState] = useState<{ reservations: Array<{ id: string; name: string; created_at: string; revision:number; edited_at:string|null; party_size?:number }>; total: number; attendeeTotal?:number|null; canCorrectContact?:boolean } | null>(null);
   const [error, setError] = useState(false);
   const [denied,setDenied]=useState(false);
+  const [ownerHeader,setOwnerHeader]=useState<string|null>(null);
   const [version, setVersion] = useState(0);
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
@@ -50,12 +52,13 @@ export default function NyeGuestList({ authHeader }: { authHeader: string }) {
       ...(query ? { body: JSON.stringify({ query }) } : {}),
       signal: abort.signal, cache: "no-store",
     }).then((res) => {
-      if(res.status===403){setDenied(true);throw new Error("Access denied");}
+      if(res.status===403){setOwnerHeader(null);setDenied(true);throw new Error("Access denied");}
       if (!res.ok) throw new Error("Guest list unavailable");
       return res.json();
     }).then((data) => {
       if (abort.signal.aborted) return;
       if (!Array.isArray(data.reservations) || !Number.isInteger(data.total)) throw new Error("Guest list unavailable");
+      setOwnerHeader(data.canCorrectContact===true?authHeader:null);
       setState(data);
     }).catch(() => { if (!abort.signal.aborted) setError(true); });
     return () => abort.abort();
@@ -82,6 +85,7 @@ export default function NyeGuestList({ authHeader }: { authHeader: string }) {
           <RefreshCw size={16} aria-hidden="true" /> Refresh
         </button>
       </div>
+      {ownerHeader===authHeader&&<NyeRsvpControls key={authHeader} authHeader={authHeader} onChanged={()=>search(query)}/>}
       <form role="search" aria-label="Find a confirmed NYE RSVP" className="mb-4" onSubmit={(e) => { e.preventDefault(); if (input.trim().length >= 2) search(input); }}>
         <label htmlFor="nye-guest-search" className="mb-2 block text-sm font-bold text-white">Find a guest</label>
         <div className="flex flex-col gap-2 sm:flex-row">
@@ -111,7 +115,7 @@ export default function NyeGuestList({ authHeader }: { authHeader: string }) {
             <ul className="divide-y divide-white/15" aria-label="Confirmed reservations">
               {state.reservations.map(row => (
                 <li key={row.id} className="grid gap-1 py-3 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]">
-                  <span className="min-w-0 break-words font-bold text-white"><span className="mb-1 block text-xs font-semibold text-emerald-300">RSVP confirmed · {(row.party_size??1)===1?"1 person":`${row.party_size} people`}</span>{row.name}{row.edited_at&&<span className="block text-xs text-amber-200">Corrected · email requires review</span>}</span>
+                  <span className="min-w-0 break-words font-bold text-white"><span className="mb-1 block text-xs font-semibold text-emerald-300">RSVP confirmed · {(row.party_size??1)===1?"1 person":`${row.party_size} people`}</span>{row.name}{row.edited_at&&<span className="block text-xs text-amber-200">Staff-entered or corrected · no automatic email</span>}</span>
                   <code className="break-all text-gray-200" title="Confirmation code">{row.id}</code>
                   <time dateTime={row.created_at} className="text-gray-400">{new Date(row.created_at).toLocaleString("en-JM", { timeZone: "America/Jamaica" })}</time>
                   <div className="flex flex-wrap gap-2 sm:col-span-3">
