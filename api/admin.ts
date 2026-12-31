@@ -12,6 +12,7 @@ import { nyeAdminRsvpControls } from './_lib/nye-admin-rsvp-controls.js';
 import { canManageNyeTables, tableReservationsAdmin } from './_lib/nye-table-reservations.js';
 import { canManageNye, canExportNyeRsvp, isReservedNyeStaff } from './_lib/nye-staff-access.js';
 import { campaignHandler } from './_lib/nye-guest-mail.js';
+import { reminderHandler } from './_lib/nye-event-reminder.js';
 import { confirmationAdmin } from './_lib/nye-rsvp-confirmation.js';
 
 const ADMIN_EMAILS = (process.env.ADMIN_NOTIFY_EMAILS || 'andremillwood@gmail.com,frankgriz@gmail.com,admin@ilovehiphopja.com')
@@ -359,6 +360,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const { supabaseUrl, supabaseServiceKey } = getKeys();
             const supabase = createClient(supabaseUrl, supabaseServiceKey, { auth: { persistSession: false } });
             return nyeRsvpManagement(req, res, supabase, actor);
+        }
+        if (req.query.resource === 'nye_event_reminder') {
+            res.setHeader('Cache-Control', 'private, no-store');
+            const actor = await getAuthenticatedUser(authHeader);
+            if (!actor || actor.email?.toLowerCase() !== 'andremillwood@gmail.com' || !actor.email_confirmed_at) {
+                return res.status(403).json({ error: 'Owner access required' });
+            }
+            const { supabaseUrl, supabaseServiceKey } = getKeys();
+            const supabase = createClient(supabaseUrl, supabaseServiceKey, { auth: { persistSession: false } });
+            return reminderHandler(req, res, supabase, actor.email, Boolean(actor.email_confirmed_at));
         }
         if (req.query.resource === 'nye_guest_email' || req.query.resource === 'nye_rsvp_confirmations') {
             res.setHeader('Cache-Control', 'private, no-store');

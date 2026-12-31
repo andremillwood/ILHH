@@ -55,7 +55,7 @@ export default function HolidayAdmission() {
       <div id="guest-list" tabIndex={-1} className="scroll-mt-28 border border-white/30 bg-black/80 p-5">
         <h2 className="font-heading text-xl text-white">Reserve your spot</h2>
         <p className="my-3 text-sm text-gray-300">Reserve for yourself and up to five additional guests, subject to availability. {nyeAdmissionCopy}. No payment is taken online.</p>
-        {status === "open" && !code && <p className="mb-3 text-sm text-gray-300">Online reservations close December 31 at 6 p.m. Jamaica time, or once all spots are taken.</p>}
+        {status === "open" && !code && <p className="mb-3 text-sm text-gray-300">Complimentary online RSVPs close December 31 at 5 p.m. Jamaica time, or sooner if the reservation or guest limit is reached. Paid-priority reservations reopen subject to availability; existing paid-priority confirmations remain valid.</p>}
         {code ? <div role="status" className="space-y-2 text-sm text-white">
           <p className="font-heading">{confirmedParty === 1 ? "Your spot is reserved for one person." : `Your party of ${confirmedParty} is confirmed. Arrive together with this code.`} {nyeAdmissionCopy}.</p>
           {mailStatus && <p>{mailStatus}</p>}
